@@ -4,6 +4,7 @@ import groovy.lang.Closure
 import java.io.File
 import java.util.List
 import java.util.Set
+import java.util.concurrent.Callable
 import javax.inject.Inject
 import org.eclipse.xtend.lib.annotations.Accessors
 import org.gradle.api.Action
@@ -24,7 +25,6 @@ abstract class DefaultXtextSourceDirectorySet implements XtextSourceDirectorySet
 	val XtextExtension xtext
 	val ObjectFactory objects
 	val List<Object> source = newArrayList
-	FileTree files
 
 	@Inject
 	new(String name, XtextExtension xtext, ObjectFactory objects) {
@@ -51,10 +51,7 @@ abstract class DefaultXtextSourceDirectorySet implements XtextSourceDirectorySet
 	}
 
 	override FileTree getFiles() {
-		if (files === null) {
-			files = objects.fileCollection.from(srcDirs).asFileTree.matching(filter)
-		}
-		return files
+		objects.fileCollection.from([srcDirs] as Callable<Set<File>>).asFileTree.matching(filter)
 	}
 
 	override Set<File> getSrcDirs() {

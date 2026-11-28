@@ -5,31 +5,37 @@ import java.util.LinkedHashSet
 import java.util.Set
 import java.util.concurrent.Callable
 import org.apache.maven.artifact.versioning.ComparableVersion
-import org.gradle.api.Action
 import org.gradle.api.GradleException
 import org.gradle.api.Plugin
 import org.gradle.api.Project
-import org.gradle.api.Task
 import org.gradle.api.artifacts.Configuration
+import org.gradle.api.file.FileTree
 import org.gradle.api.plugins.JavaBasePlugin
 import org.gradle.api.plugins.JavaPluginExtension
+import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.Delete
 import org.gradle.api.tasks.TaskProvider
 import org.gradle.api.tasks.compile.JavaCompile
 import org.gradle.plugins.ide.eclipse.EclipsePlugin
 import org.gradle.plugins.ide.eclipse.model.EclipseModel
+import org.xtext.gradle.protocol.GradleInstallDebugInfoRequest.SourceInstaller
+import org.xtext.gradle.tasks.Language
+import org.xtext.gradle.tasks.LanguageSettings
 import org.xtext.gradle.tasks.Outlet
+import org.xtext.gradle.tasks.OutletSettings
 import org.xtext.gradle.tasks.XtextEclipseSettings
 import org.xtext.gradle.tasks.XtextExtension
 import org.xtext.gradle.tasks.XtextGenerate
 import org.xtext.gradle.tasks.XtextSourceDirectorySet
-import org.xtext.gradle.protocol.GradleInstallDebugInfoRequest.SourceInstaller
+import org.xtext.gradle.tasks.internal.GeneratedFilesService
+import org.xtext.gradle.tasks.internal.InstallDebugInfo
 
 class XtextBuilderPlugin implements Plugin<Project> {
 
 	Project project
 	XtextExtension xtext
 	Configuration xtextLanguages
+	Provider<GeneratedFilesService> generatedFilesService
 
 	override void apply(Project project) {
 		this.project = project
@@ -39,6 +45,7 @@ class XtextBuilderPlugin implements Plugin<Project> {
 
 		xtext = project.extensions.create("xtext", XtextExtension);
 		xtextLanguages = project.configurations.create("xtextLanguages")
+		generatedFilesService = project.gradle.sharedServices.registerIfAbsent(GeneratedFilesService.NAME, GeneratedFilesService)[]
 		createGeneratorTasks
 		configureDefaults
 		integrateWithJavaPlugin
@@ -48,11 +55,13 @@ class XtextBuilderPlugin implements Plugin<Project> {
 	private def createGeneratorTasks() {
 		xtext.sourceSets.all [ sourceSet |
 			val generatorTask = project.tasks.register(sourceSet.generatorTaskName, XtextGenerate) [
-				sources = sourceSet
-				sourceSetOutputs = sourceSet.output
-				languages = xtext.languages
+				sourceDirectories.from([sourceSet.srcDirs] as Callable<Set<File>>)
+				sources.from([sourceSet.files] as Callable<FileTree>)
+				languages.set(project.provider[xtext.languages.map[toSettings(sourceSet)].toList])
 				options.incremental.convention(true)
 				options.encoding.convention("UTF-8")
+				it.generatedFilesService.set(generatedFilesService)
+				usesService(generatedFilesService)
 			]
 			setupXtextClasspath(sourceSet, generatorTask)
 			project.tasks.register('clean' + sourceSet.generatorTaskName.toFirstUpper, Delete) [
@@ -62,6 +71,32 @@ class XtextBuilderPlugin implements Plugin<Project> {
 					].toSet
 				] as Callable<Set<File>>)
 			]
+		]
+	}
+
+	private def toSettings(Language language, XtextSourceDirectorySet sourceSet) {
+		new LanguageSettings => [
+			name = language.name
+			qualifiedName = language.qualifiedName.get
+			setup = language.setup.get
+			fileExtensions = newLinkedHashSet(language.fileExtensions.get)
+			suppressWarningsAnnotation = language.generator.suppressWarningsAnnotation.get
+			javaSourceLevel = language.generator.javaSourceLevel.orNull
+			generatedAnnotationActive = language.generator.generatedAnnotation.active.get
+			dateIncludedInGeneratedAnnotation = language.generator.generatedAnnotation.includeDate.get
+			generatedAnnotationComment = language.generator.generatedAnnotation.comment.orNull
+			sourceInstaller = language.debugger.sourceInstaller.get
+			hideSyntheticVariables = language.debugger.hideSyntheticVariables.get
+			preferences = newLinkedHashMap
+			language.preferences.get.forEach[key, value|preferences.put(key, value.toString)]
+			language.validator.severities.get.forEach[code, severity|preferences.put(code, severity.toString)]
+			outlets = language.generator.outlets.map [ outlet |
+				new OutletSettings => [
+					name = outlet.name
+					cleanAutomatically = outlet.cleanAutomatically.get
+					directory = sourceSet.output.getDir(outlet)
+				]
+			].toList
 		]
 	}
 
@@ -140,11 +175,14 @@ class XtextBuilderPlugin implements Plugin<Project> {
 					] as Callable<Iterable<File>>)
 					javaCompile.configure [
 						dependsOn(generatorTask)
-						doLast(new Action<Task>() {
-							override void execute(Task it) {
-								generatorTask.get.installDebugInfo(javaCompile.get.destinationDirectory.get.asFile)
-							}
-						})
+						usesService(generatedFilesService)
+						doLast(new InstallDebugInfo(
+							generatorTask.flatMap[languages],
+							generatorTask.flatMap[options.encoding],
+							project.files(generatorTask.map[xtextClasspath]),
+							project.files(generatorTask.map[mainSources]),
+							generatedFilesService
+						))
 					]
 					generatorTask.configure [
 						options.encoding.set(project.provider[javaCompile.get.options.encoding ?: "UTF-8"])

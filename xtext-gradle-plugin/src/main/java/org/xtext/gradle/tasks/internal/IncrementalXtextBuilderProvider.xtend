@@ -1,5 +1,7 @@
 package org.xtext.gradle.tasks.internal
 
+import com.google.common.io.Files
+import com.google.common.io.Resources
 import java.io.Closeable
 import java.io.File
 import java.net.URLClassLoader
@@ -9,18 +11,27 @@ import org.xtext.gradle.protocol.IncrementalXtextBuilder
 import org.xtext.gradle.protocol.IncrementalXtextBuilderFactory
 
 class IncrementalXtextBuilderProvider {
+	static val builderJar = {
+		val jar = File.createTempFile("xtext-gradle-builder", "jar")
+		jar.deleteOnExit
+		Resources.asByteSource(IncrementalXtextBuilderProvider.classLoader.getResource("xtext-gradle-builder.jar")).copyTo(
+			Files.asByteSink(jar))
+		jar
+	}
+
 	static IncrementalXtextBuilder builder
 	static long builderChecksum
 	static Object lock = new Object
 
 	static def IncrementalXtextBuilder getBuilder(Set<String> languageSetups, String encoding,
 		Set<File> xtextClasspath) {
+		val builderClasspath = (xtextClasspath + #[builderJar]).toSet
 		synchronized (lock) {
-			if (incompatibleBuilderExists(languageSetups, encoding, xtextClasspath)) {
+			if (incompatibleBuilderExists(languageSetups, encoding, builderClasspath)) {
 				closeBuilder
 			}
 			if (builder === null) {
-				createBuilder(languageSetups, encoding, xtextClasspath)
+				createBuilder(languageSetups, encoding, builderClasspath)
 			}
 			return builder;
 		}

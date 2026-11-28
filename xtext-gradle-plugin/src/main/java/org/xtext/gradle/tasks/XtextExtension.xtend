@@ -14,10 +14,7 @@ import org.gradle.api.model.ObjectFactory
 import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.provider.SetProperty
-import org.gradle.api.tasks.Input
-import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.Nested
-import org.gradle.api.tasks.Optional
 import org.xtext.gradle.protocol.IssueSeverity
 import org.xtext.gradle.tasks.internal.DefaultXtextSourceDirectorySet
 
@@ -67,14 +64,12 @@ abstract class XtextExtension {
 }
 
 abstract class Language implements Named {
-	
-	@Input abstract override String getName()
-	
-	@Input abstract def Property<String> getQualifiedName()
 
-	@Input abstract def SetProperty<String> getFileExtensions()
+	abstract def Property<String> getQualifiedName()
 
-	@Input abstract def Property<String> getSetup()
+	abstract def SetProperty<String> getFileExtensions()
+
+	abstract def Property<String> getSetup()
 
 	@Nested abstract def GeneratorConfig getGenerator()
 
@@ -82,8 +77,7 @@ abstract class Language implements Named {
 
 	@Nested abstract def ValidatorConfig getValidator()
 
-	@Input abstract def MapProperty<String, Object> getPreferences()
-
+	abstract def MapProperty<String, Object> getPreferences()
 
 	def generator(Action<GeneratorConfig> action) {
 		action.execute(generator)
@@ -103,16 +97,16 @@ abstract class Language implements Named {
 }
 
 abstract class GeneratorConfig {
-	@Input abstract def Property<Boolean> getSuppressWarningsAnnotation()
-	@Input @Optional abstract def Property<String> getJavaSourceLevel();
+	abstract def Property<Boolean> getSuppressWarningsAnnotation()
+	abstract def Property<String> getJavaSourceLevel();
 	@Nested abstract def GeneratedAnnotationOptions getGeneratedAnnotation()
-	@Nested abstract def NamedDomainObjectContainer<Outlet> getOutlets()
-	
+	abstract def NamedDomainObjectContainer<Outlet> getOutlets()
+
 	def outlets(Action<NamedDomainObjectContainer<Outlet>> action) {
 		action.execute(outlets)
 	}
 
-	@Internal def getOutlet() {
+	def getOutlet() {
 		outlets.maybeCreate(Outlet.DEFAULT_OUTLET)
 	}
 
@@ -127,18 +121,18 @@ abstract class GeneratorConfig {
 }
 
 abstract class GeneratedAnnotationOptions {
-	@Input abstract def Property<Boolean> getActive()
-	@Input abstract def Property<Boolean> getIncludeDate()
-	@Input @Optional abstract def Property<String> getComment()
+	abstract def Property<Boolean> getActive()
+	abstract def Property<Boolean> getIncludeDate()
+	abstract def Property<String> getComment()
 }
 
 abstract class DebuggerConfig {
-	@Input abstract def Property<String> getSourceInstaller()
-	@Input abstract def Property<Boolean> getHideSyntheticVariables()
+	abstract def Property<String> getSourceInstaller()
+	abstract def Property<Boolean> getHideSyntheticVariables()
 }
 
 abstract class ValidatorConfig {
-	@Input abstract def MapProperty<String, IssueSeverity> getSeverities()
+	abstract def MapProperty<String, IssueSeverity> getSeverities()
 
 	def void error(String code) {
 		severities.put(code, IssueSeverity.ERROR)
@@ -160,11 +154,10 @@ abstract class ValidatorConfig {
 abstract class Outlet implements Named {
 	public static val DEFAULT_OUTLET = "DEFAULT_OUTPUT"
 
-	@Input abstract override String getName()
-	@Input abstract def Property<Boolean>  getProducesJava()
-	@Input abstract def Property<Boolean>  getCleanAutomatically()
+	abstract def Property<Boolean>  getProducesJava()
+	abstract def Property<Boolean>  getCleanAutomatically()
 
-	@Internal def getFolderFragment() {
+	def getFolderFragment() {
 		if (name == Outlet.DEFAULT_OUTLET) {
 			""
 		} else {
