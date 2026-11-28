@@ -37,6 +37,29 @@ class BuildingANonStandardXtendProject extends AbstractXtendIntegrationTest {
 	}
 
 	@Test
+	def void javaSourcesAreReadWithTheJavaVersionOfTheProject() {
+		buildFile << '''
+			java.sourceCompatibility = "17"
+			xtend.generator.javaSourceLevel = "1.8"
+		'''
+		createFile('src/main/java/Point.java', '''
+			public record Point(int x, int y) {}
+		''')
+		createFile('src/main/java/Origin.xtend', '''
+			class Origin {
+				def int sum() {
+					val origin = new Point(0, 0)
+					origin.x + origin.y
+				}
+			}
+		''')
+
+		build('generateXtext')
+
+		file('build/xtend/main/Origin.java').shouldExist
+	}
+
+	@Test
 	def void failsOnConstantBooleanExpressionWhenConfigured() {
 		createFile('src/main/java/HelloWorld.xtend', '''
 			class HelloWorld {

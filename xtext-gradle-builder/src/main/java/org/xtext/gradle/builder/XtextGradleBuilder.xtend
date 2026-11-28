@@ -43,6 +43,8 @@ import org.xtext.gradle.protocol.IncrementalXtextBuilder
 import static org.eclipse.xtext.util.UriUtil.createFolderURI
 
 class XtextGradleBuilder implements IncrementalXtextBuilder {
+	static val JAVA_LANGUAGE = "org.eclipse.xtext.java.Java"
+
 	val index = new GradleResourceDescriptions
 	val dependencyHashes = new ConcurrentHashMap<File, HashCode>
 	val generatedMappings = new ConcurrentHashMap<String, Source2GeneratedMapping>
@@ -257,8 +259,12 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 		]
 	}
 
-	private def attachJavaConfig(XtextResourceSet resourceSet, GradleBuildRequest gradleRequest) {
-		val javaVersion = XtextJavaVersions.closestTo(gradleRequest.generatorConfigsByLanguage.values.head.javaSourceLevel)
+	private def void attachJavaConfig(XtextResourceSet resourceSet, GradleBuildRequest gradleRequest) {
+		val javaLanguage = gradleRequest.generatorConfigsByLanguage.get(JAVA_LANGUAGE)
+		if (javaLanguage === null) {
+			return
+		}
+		val javaVersion = XtextJavaVersions.closestTo(javaLanguage.javaSourceLevel)
 		new JavaConfig => [
 			javaSourceLevel = javaVersion
 			javaTargetLevel = javaVersion
