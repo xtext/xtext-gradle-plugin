@@ -12,6 +12,7 @@ import org.gradle.testkit.runner.BuildResult
 import org.gradle.testkit.runner.BuildTask
 import org.gradle.testkit.runner.GradleRunner
 import org.gradle.testkit.runner.TaskOutcome
+import org.gradle.util.GradleVersion
 import org.junit.rules.ExternalResource
 import org.junit.rules.TemporaryFolder
 import org.xtext.gradle.MinimumVersions
@@ -64,8 +65,16 @@ class GradleBuildTester extends ExternalResource {
 			"-Dhttp.socketTimeout=120000",
 			"-s",
 			"--warning-mode=fail",
-			"--configuration-cache"
+			isolatedProjectsArgument
 		]
+	}
+
+	/**
+	 * Isolated projects turns the configuration cache on as well. Its property has another name before Gradle 9.7.
+	 */
+	private static def getIsolatedProjectsArgument() {
+		val stable = GradleVersion.version(GRADLE_VERSION.toString) >= GradleVersion.version("9.7")
+		'''-Dorg.gradle.«IF !stable»unsafe.«ENDIF»isolated-projects=true'''.toString
 	}
 
 	def void setContent(File file, CharSequence content) {

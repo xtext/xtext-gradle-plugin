@@ -101,7 +101,7 @@ tasks.withType(Test).configureEach {
 
 def integrationTest = { String name, String gradleVersion, String xtextVersion, String javaVersion ->
 	tasks.register(name, Test) {
-		description = "Runs the integration tests against Gradle $gradleVersion and Xtext $xtextVersion on Java $javaVersion, with the configuration cache"
+		description = "Runs the integration tests against Gradle $gradleVersion and Xtext $xtextVersion on Java $javaVersion, with isolated projects"
 		group = 'verification'
 		testClassesDirs = sourceSets.integTest.output.classesDirs
 		classpath = sourceSets.integTest.runtimeClasspath
