@@ -95,6 +95,24 @@ class WhenTheEclipsePluginIsApplied extends AbstractIntegrationTest {
 	}
 
 	@Test
+	def void settingsAreOnlyWrittenWhenTheyChange() {
+		build('xtextEclipseSettings')
+
+		val unchanged = build('xtextEclipseSettings')
+		buildFile.content = buildFile.contentAsString.replace(
+			"'org.eclipse.xtend.some.pref' : true",
+			"'org.eclipse.xtend.some.pref' : false"
+		)
+		val changed = build('xtextEclipseSettings')
+
+		unchanged.task(':xtextEclipseSettings').shouldBeUpToDate
+		changed.task(':xtextEclipseSettings').shouldNotBeUpToDate
+		val prefs = new XtextEclipsePreferences(projectDir, 'org.eclipse.xtend.core.Xtend')
+		prefs.load
+		prefs.shouldContain('org.eclipse.xtend.some.pref', 'false')
+	}
+
+	@Test
 	def void settingsAreGeneratedWithoutTheJavaPlugin() {
 		buildFile.content = '''
 			plugins {

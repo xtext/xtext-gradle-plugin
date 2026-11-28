@@ -17,10 +17,6 @@ abstract class XtextEclipseSettings extends DefaultTask {
 
 	val projectDir = project.projectDir
 
-	new() {
-		outputs.upToDateWhen[false]
-	}
-
 	/**
 	 * The preferences to write for each language, identified by its qualified name.
 	 */
