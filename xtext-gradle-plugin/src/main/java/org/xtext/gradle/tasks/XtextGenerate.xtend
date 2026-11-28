@@ -144,7 +144,7 @@ abstract class XtextGenerate extends DefaultTask {
 	@TaskAction
 	def generate(InputChanges inputs) {
 		if (xtextClasspath.empty) {
-			throw new GradleException('''The Xtext classpath of «path» is empty. Set xtext.version or add the Xtext libraries to the classpath of the task or to the xtextLanguages configuration.''')
+			throw new GradleException('''The Xtext classpath of «path» is empty. The plugin fills it when it knows the Xtext version. Set xtext.version, or add the Xtext libraries to the xtextLanguages configuration or to the compile classpath of a Java source set.''')
 		}
 		val request = createBuildRequest
 		addIncrementalInputs(request, inputs)

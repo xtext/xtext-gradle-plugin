@@ -1,14 +1,11 @@
 package org.xtext.gradle;
 
-import java.io.File
 import java.util.Map
-import java.util.regex.Pattern
 import javax.inject.Inject
 import org.eclipse.xtend.lib.annotations.Accessors
 import org.gradle.api.Action
 import org.gradle.api.Named
 import org.gradle.api.NamedDomainObjectContainer
-import org.gradle.api.file.FileCollection
 import org.gradle.api.model.ObjectFactory
 import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
@@ -17,8 +14,11 @@ import org.gradle.api.tasks.Nested
 import org.xtext.gradle.internal.DefaultXtextSourceSet
 
 abstract class XtextExtension {
-	static val LIB_PATTERN = Pattern.compile("org\\.eclipse\\.xtext(\\.xbase\\.lib.*?)?-(.*)\\.jar")
 
+	/**
+	 * The version of Xtext that the code is generated with. By default it is the version of the Xtext libraries
+	 * that the languages or the compile classpaths of the Java source sets depend on.
+	 */
 	abstract def Property<String> getVersion()
 
 	@Accessors val NamedDomainObjectContainer<XtextSourceSet> sourceSets
@@ -40,25 +40,6 @@ abstract class XtextExtension {
 		configureAction.execute(languages)
 	}
 
-	def String getXtextVersion(FileCollection classpath) {
-		val version = version.orNull
-		if (version !== null)
-			return version
-		for (file : classpath) {
-			val match = getXtextVersion(file)
-			if (match !== null) {
-				return match
-			}
-		}
-		return null
-	}
-
-	package static def String getXtextVersion(File library) {
-		val matcher = LIB_PATTERN.matcher(library.name)
-		if (matcher.matches) {
-			return matcher.group(2)
-		}
-	}
 }
 
 abstract class Language implements Named {

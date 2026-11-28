@@ -11,6 +11,7 @@ import org.gradle.api.JavaVersion
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.artifacts.Configuration
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.FileCollection
 import org.gradle.api.file.SourceDirectorySet
@@ -31,6 +32,7 @@ import org.xtext.gradle.internal.DebugInfoSettings
 import org.xtext.gradle.internal.InstallDebugInfo
 import org.xtext.gradle.internal.MinimumVersions
 import org.xtext.gradle.internal.XtextBuilders
+import org.xtext.gradle.internal.XtextLibraries
 
 class XtextBuilderPlugin implements Plugin<Project> {
 
@@ -46,6 +48,8 @@ class XtextBuilderPlugin implements Plugin<Project> {
 		project.pluginManager.apply("jvm-ecosystem")
 
 		xtext = project.extensions.create("xtext", XtextExtension);
+		xtext.version.convention(project.provider[findXtextVersionInUse])
+		xtext.version.finalizeValueOnRead
 		builders = project.gradle.sharedServices.registerIfAbsent(XtextBuilders.NAME, XtextBuilders) []
 		xtextLanguages = project.configurations.create("xtextLanguages")
 		createGeneratorTasks
@@ -188,19 +192,44 @@ class XtextBuilderPlugin implements Plugin<Project> {
 		project.dependencies.add(xtextTooling.name,
 			project.dependencies.enforcedPlatform('''org.eclipse.xtext:xtext-dev-bom'''))
 
-		val xtextVersion = new LazyXtextVersion(xtext, xtextLanguages, generatorTask)
 		generatorTask.configure [
-			xtextClasspath.from(project.provider[if (xtextVersion.getVersion === null) project.files() else xtextTooling])
+			xtextClasspath.from(project.provider[if (supportedXtextVersion === null) project.files() else xtextTooling])
 		]
-		xtextTooling.resolutionStrategy.eachDependency [
-			val version = xtextVersion.getVersion
-			if (version === null) {
-				return
-			}
-			if (requested.group == "org.eclipse.xtext" || requested.group == "org.eclipse.xtend") {
-				useVersion(version)
+		xtextTooling.withDependencies [
+			val version = supportedXtextVersion
+			if (version !== null) {
+				xtextTooling.resolutionStrategy.eachDependency [
+					if (requested.group == "org.eclipse.xtext" || requested.group == "org.eclipse.xtend") {
+						useVersion(version)
+					}
+				]
 			}
 		]
+	}
+
+	private def String getSupportedXtextVersion() {
+		val version = xtext.version.orNull
+		if (version !== null && !MinimumVersions.isSupportedXtextVersion(version)) {
+			throw new GradleException('''Xtext «version» is no longer supported. The minimum version is «MinimumVersions.XTEXT»''')
+		}
+		version
+	}
+
+	/**
+	 * The version of the Xtext libraries that the project depends on already.
+	 * This searches the languages first, then the compile classpaths of the Java source sets.
+	 */
+	private def String findXtextVersionInUse() {
+		val languages = project.configurations.detachedConfiguration
+		languages.dependencies.addAllLater(project.provider[xtextLanguages.allDependencies])
+		val classpaths = newArrayList(languages)
+		val java = project.extensions.findByType(JavaPluginExtension)
+		if (java !== null) {
+			classpaths += java.sourceSets.map[project.configurations.getByName(compileClasspathConfigurationName)]
+		}
+		classpaths.map[incoming.resolutionResult.allComponents].flatten.map[id].filter(ModuleComponentIdentifier).map [
+			XtextLibraries.xtextVersionOf(group, module, version)
+		].filterNull.head
 	}
 
 	private def configureDefaults() {
@@ -301,26 +330,4 @@ class XtextBuilderPlugin implements Plugin<Project> {
 		]
 	}
 
-	private static class LazyXtextVersion {
-		val XtextExtension xtext
-		val Configuration languages
-		val TaskProvider<XtextGenerate> task
-		var String version
-
-		new(XtextExtension xtext, Configuration languages, TaskProvider<XtextGenerate> task) {
-			this.xtext = xtext
-			this.languages = languages
-			this.task = task
-		}
-
-		def String getVersion() {
-			if (version === null) {
-				version = xtext.getXtextVersion(task.get.classpath) ?: xtext.getXtextVersion(languages)
-			}
-			if (version !== null && !MinimumVersions.isSupportedXtextVersion(version)) {
-				throw new GradleException('''Xtext «version» is no longer supported. The minimum version is «MinimumVersions.XTEXT»''')
-			}
-			version
-		}
-	}
 }

@@ -36,6 +36,6 @@ class WhenUsingXtendForTestsOnly extends AbstractXtendIntegrationTest {
 
 		val result = buildAndFail("generateXtext")
 
-		assertTrue(result.output.contains("The Xtext classpath of :generateXtext is empty"))
+		assertTrue(result.output.contains("Couldn't find the mandatory library 'org.eclipse.xtext.xbase.lib'"))
 	}
 }
