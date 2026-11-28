@@ -79,15 +79,15 @@ abstract class Language implements Named {
 
 	abstract def MapProperty<String, Object> getPreferences()
 
-	def generator(Action<GeneratorConfig> action) {
+	def generator(Action<? super GeneratorConfig> action) {
 		action.execute(generator)
 	}
 
-	def debugger(Action<DebuggerConfig> action) {
+	def debugger(Action<? super DebuggerConfig> action) {
 		action.execute(debugger)
 	}
 
-	def validator(Action<ValidatorConfig> action) {
+	def validator(Action<? super ValidatorConfig> action) {
 		action.execute(validator)
 	}
 
@@ -102,7 +102,7 @@ abstract class GeneratorConfig {
 	@Nested abstract def GeneratedAnnotationOptions getGeneratedAnnotation()
 	abstract def NamedDomainObjectContainer<Outlet> getOutlets()
 
-	def outlets(Action<NamedDomainObjectContainer<Outlet>> action) {
+	def outlets(Action<? super NamedDomainObjectContainer<Outlet>> action) {
 		action.execute(outlets)
 	}
 
@@ -110,11 +110,11 @@ abstract class GeneratorConfig {
 		outlets.maybeCreate(Outlet.DEFAULT_OUTLET)
 	}
 
-	def outlet(Action<Outlet> action) {
+	def outlet(Action<? super Outlet> action) {
 		action.execute(outlet)
 	}
 
-	def generatedAnnotation(Action<GeneratedAnnotationOptions> action) {
+	def generatedAnnotation(Action<? super GeneratedAnnotationOptions> action) {
 		action.execute(generatedAnnotation)
 	}
 

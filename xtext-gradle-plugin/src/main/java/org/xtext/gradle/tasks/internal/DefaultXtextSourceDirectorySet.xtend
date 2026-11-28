@@ -123,7 +123,7 @@ abstract class DefaultXtextSourceDirectorySet implements XtextSourceDirectorySet
 		return this
 	}
 
-	override output(Action<XtextSourceSetOutputs> action) {
+	override output(Action<? super XtextSourceSetOutputs> action) {
 		action.execute(output)
 	}
 

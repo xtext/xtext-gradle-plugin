@@ -24,7 +24,7 @@ interface XtextSourceDirectorySet extends PatternFilterable {
 
 	def XtextSourceSetOutputs getOutput()
 
-	def void output(Action<XtextSourceSetOutputs> action)
+	def void output(Action<? super XtextSourceSetOutputs> action)
 
 	def String getGeneratorTaskName()
 

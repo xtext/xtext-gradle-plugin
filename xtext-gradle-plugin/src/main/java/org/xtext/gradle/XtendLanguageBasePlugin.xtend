@@ -12,10 +12,8 @@ import org.xtext.gradle.tasks.internal.XtendSourceDirectorySet
 class XtendLanguageBasePlugin implements Plugin<Project> {
 
 	override apply(Project project) {
-		project.apply [
-			plugin(JavaBasePlugin)
-			plugin(XtextBuilderPlugin)
-		]
+		project.pluginManager.apply(JavaBasePlugin)
+		project.pluginManager.apply(XtextBuilderPlugin)
 		val xtext = project.extensions.getByType(XtextExtension)
 		xtext.sourceSets.all [
 			project.dependencies.add(qualifyConfigurationName('xtextTooling'),

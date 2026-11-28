@@ -9,12 +9,10 @@ import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.artifacts.Configuration
 import org.gradle.api.file.FileTree
-import org.gradle.api.plugins.JavaBasePlugin
 import org.gradle.api.plugins.JavaPluginExtension
 import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.TaskProvider
 import org.gradle.api.tasks.compile.JavaCompile
-import org.gradle.plugins.ide.eclipse.EclipsePlugin
 import org.gradle.plugins.ide.eclipse.model.EclipseModel
 import org.xtext.gradle.protocol.GradleInstallDebugInfoRequest.SourceInstaller
 import org.xtext.gradle.tasks.Language
@@ -39,8 +37,8 @@ class XtextBuilderPlugin implements Plugin<Project> {
 	override void apply(Project project) {
 		this.project = project
 
-		project.plugins.apply("base")
-		project.plugins.apply("jvm-ecosystem")
+		project.pluginManager.apply("base")
+		project.pluginManager.apply("jvm-ecosystem")
 
 		xtext = project.extensions.create("xtext", XtextExtension);
 		xtextLanguages = project.configurations.create("xtextLanguages")
@@ -145,8 +143,8 @@ class XtextBuilderPlugin implements Plugin<Project> {
 	}
 
 	private def integrateWithJavaPlugin() {
-		project.plugins.withType(JavaBasePlugin) [
-			project.apply[plugin(XtextJavaLanguagePlugin)]
+		project.pluginManager.withPlugin("java-base") [
+			project.pluginManager.apply(XtextJavaLanguagePlugin)
 			val java = project.extensions.getByType(JavaPluginExtension)
 			xtext.languages.all [
 				generator.javaSourceLevel.convention(project.provider[java.sourceCompatibility.majorVersion])
@@ -188,7 +186,7 @@ class XtextBuilderPlugin implements Plugin<Project> {
 	}
 
 	private def integrateWithEclipsePlugin() {
-		project.plugins.withType(EclipsePlugin) [
+		project.pluginManager.withPlugin("eclipse") [
 			val settingsTask = project.tasks.register("xtextEclipseSettings", XtextEclipseSettings) [
 				group = "ide"
 				description = "Writes the Eclipse settings of the Xtext languages."

@@ -7,7 +7,7 @@ import org.xtext.gradle.tasks.XtextExtension
 class XtextJavaLanguagePlugin implements Plugin<Project> {
 
 	override apply(Project project) {
-		project.plugins.<XtextBuilderPlugin>apply(XtextBuilderPlugin)
+		project.pluginManager.apply(XtextBuilderPlugin)
 		val xtext = project.extensions.getByType(XtextExtension)
 		xtext.languages.maybeCreate("java") => [
 			setup.convention("org.eclipse.xtext.java.JavaSourceLanguageSetup")
