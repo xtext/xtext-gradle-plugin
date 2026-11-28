@@ -25,6 +25,18 @@ class BuildingANonStandardXtendProject extends AbstractXtendIntegrationTest {
 	}
 
 	@Test
+	def void failsWhenTheJavaVersionIsTooOldForXtext() {
+		createHelloWorld
+		buildFile << '''
+			xtend.generator.javaSourceLevel = "1.7"
+		'''
+
+		val result = buildAndFail('generateXtext')
+
+		assertTrue(result.output.contains('Xtext cannot generate code for Java 7. The oldest supported version is Java 8.'))
+	}
+
+	@Test
 	def void failsOnConstantBooleanExpressionWhenConfigured() {
 		createFile('src/main/java/HelloWorld.xtend', '''
 			class HelloWorld {
