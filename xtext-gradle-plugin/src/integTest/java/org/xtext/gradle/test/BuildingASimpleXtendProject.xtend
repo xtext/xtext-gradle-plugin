@@ -80,7 +80,7 @@ class BuildingASimpleXtendProject extends AbstractXtendIntegrationTest {
 	@Test
 	def void filesCanBeMovedToAnotherSourceFolder() {
 		buildFile << '''
-			sourceSets.main.java.srcDir 'src/main/xtend'
+			sourceSets.main.xtend.sources.srcDir 'src/main/xtend'
 		'''
 		val upStream = createFile('src/main/java/UpStream.xtend', '''class UpStream {}''')
 		val downStream = createFile('src/main/java/DownStream.xtend', '''class DownStream extends UpStream {}''')
@@ -352,6 +352,7 @@ class BuildingASimpleXtendProject extends AbstractXtendIntegrationTest {
 		try {
 			assertNotNull(sourceJar.getEntry('HelloWorld.xtend'))
 			assertNotNull(sourceJar.getEntry('HelloWorld.java'))
+			assertNull(sourceJar.getEntry('.HelloWorld.java._trace'))
 		} finally {
 			sourceJar.close
 		}

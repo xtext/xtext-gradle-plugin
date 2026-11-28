@@ -44,7 +44,7 @@ class BuildingAMultiModulePlainLanguageProject extends AbstractIntegrationTest {
 			}
 			sourceSets {
 				main {
-					srcDir 'src/main/java'
+					sources.srcDir 'src/main/java'
 				}
 			}
 		}
@@ -52,7 +52,7 @@ class BuildingAMultiModulePlainLanguageProject extends AbstractIntegrationTest {
 		generateXtext.classpath .from(configurations.compile)
 
 		task jar(type:Jar) {
-			from(xtext.sourceSets.main.files)
+			from(xtext.sourceSets.main.sources)
 		}
 
 		artifacts {

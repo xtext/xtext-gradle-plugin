@@ -31,7 +31,7 @@ class BuildingAPlainLanguageProject extends AbstractIntegrationTest {
 				}
 				sourceSets {
 					main {
-						srcDir 'src/main/xtend'
+						sources.srcDir 'src/main/xtend'
 					}
 				}
 			}

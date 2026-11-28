@@ -98,4 +98,76 @@ class BuildingANonStandardXtendProject extends AbstractXtendIntegrationTest {
 		file('build').shouldNotExist
 	}
 
+	@Test
+	def void xtendFilesInAFolderOfTheJavaSourceSetAreCompiled() {
+		buildFile << '''
+			sourceSets.main.java.srcDir 'src'
+		'''
+		createFile('src/Named.java', '''
+			public interface Named {}
+		''')
+		createFile('src/Person.xtend', '''
+			class Person implements Named {}
+		''')
+
+		build('build')
+
+		file('build/classes/java/main/Person.class').shouldExist
+	}
+
+	@Test
+	def void aFolderThatJavaDoesNotKnowCanBeAdded() {
+		buildFile << '''
+			sourceSets.main.xtend.sources.srcDir 'src/main/xtend'
+		'''
+		createFile('src/main/java/Named.java', '''
+			public interface Named {}
+		''')
+		createFile('src/main/xtend/Person.xtend', '''
+			class Person implements Named {}
+		''')
+
+		build('build')
+
+		file('build/classes/java/main/Person.class').shouldExist
+	}
+
+	@Test
+	def void theFolderOfTheGeneratedCodeCanAlsoBeAJavaSourceFolder() {
+		createHelloWorld
+		buildFile << '''
+			sourceSets.main.xtend.outputDir = file('xtend-gen')
+			sourceSets.main.java.srcDir 'xtend-gen'
+		'''
+
+		build('build')
+		val secondBuild = build('build')
+
+		file('build/classes/java/main/HelloWorld.class').shouldExist
+		secondBuild.xtextTask.shouldBeUpToDate
+	}
+
+	@Test
+	def void xtendCanReferToJavaSourcesFromAnotherTask() {
+		buildFile << '''
+			def generateJava = tasks.register('generateJava') {
+				def generatedJava = layout.buildDirectory.dir('generated-java')
+				outputs.dir(generatedJava)
+				doLast {
+					generatedJava.get().file('Generated.java').asFile.text = 'public class Generated {}'
+				}
+			}
+
+			sourceSets.main.java.srcDir(generateJava)
+		'''
+		createFile('src/main/java/Special.xtend', '''
+			class Special extends Generated {}
+		''')
+
+		build('build')
+
+		file('build/classes/java/main/Generated.class').shouldExist
+		file('build/classes/java/main/Special.class').shouldExist
+	}
+
 }

@@ -58,7 +58,7 @@ class EclipsePreferenceMapper {
 	private def getOutletPreferences(Language language, Outlet outlet) {
 		val prefs = <String, String>newLinkedHashMap
 		xtext.sourceSets.forEach [ sourceSet |
-			sourceSet.srcDirs.forEach [ dir |
+			sourceSet.sources.srcDirs.forEach [ dir |
 				prefs.put(
 					outlet.getKey("sourceFolder." + dir.projectRelativePath + ".directory"),
 					sourceSet.output.dir(outlet).get.asFile.projectRelativePath

@@ -13,8 +13,7 @@ class XtendLanguageBasePlugin implements Plugin<Project> {
 		project.pluginManager.apply(XtextBuilderPlugin)
 		val xtext = project.extensions.getByType(XtextExtension)
 		xtext.sourceSets.all [
-			project.dependencies.add(qualifyConfigurationName('xtextTooling'),
-				'org.eclipse.xtext:org.eclipse.xtend.core')
+			project.dependencies.add(toolingConfigurationName, 'org.eclipse.xtext:org.eclipse.xtend.core')
 		]
 		val xtend = xtext.languages.maybeCreate("xtend") => [
 			setup.convention("org.eclipse.xtend.core.XtendStandaloneSetup")
@@ -23,9 +22,11 @@ class XtendLanguageBasePlugin implements Plugin<Project> {
 		project.extensions.add("xtend", xtend)
 		val java = project.extensions.getByType(JavaPluginExtension)
 		java.sourceSets.all [ sourceSet |
-			val xtendSources = xtext.sourceSets.getAt(sourceSet.name)
-			val xtendGen = xtend.generator.outlet;
-			(sourceSet as ExtensionAware).extensions.create("xtend", XtendSourceDirectorySet, xtendSources, xtendGen)
+			val xtextSourceSet = xtext.sourceSets.getAt(sourceSet.name)
+			val outputDir = xtextSourceSet.output.dir(xtend.generator.outlet)
+			val generatedSources = xtextSourceSet.output.generatedSources(xtend.generator.outlet);
+			(sourceSet as ExtensionAware).extensions.create("xtend", XtendSourceSet, xtextSourceSet.sources, outputDir,
+				generatedSources)
 		]
 	}
 }

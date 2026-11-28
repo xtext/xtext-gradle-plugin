@@ -14,25 +14,25 @@ import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.provider.SetProperty
 import org.gradle.api.tasks.Nested
-import org.xtext.gradle.internal.DefaultXtextSourceDirectorySet
+import org.xtext.gradle.internal.DefaultXtextSourceSet
 
 abstract class XtextExtension {
 	static val LIB_PATTERN = Pattern.compile("org\\.eclipse\\.xtext(\\.xbase\\.lib.*?)?-(.*)\\.jar")
 
 	abstract def Property<String> getVersion()
 
-	@Accessors val NamedDomainObjectContainer<XtextSourceDirectorySet> sourceSets
+	@Accessors val NamedDomainObjectContainer<XtextSourceSet> sourceSets
 
 	abstract def NamedDomainObjectContainer<Language> getLanguages();
 
 	@Inject
 	new(ObjectFactory factory) {
-		sourceSets = factory.domainObjectContainer(XtextSourceDirectorySet) [ name |
-			factory.newInstance(DefaultXtextSourceDirectorySet, name, this)
+		sourceSets = factory.domainObjectContainer(XtextSourceSet) [ name |
+			factory.newInstance(DefaultXtextSourceSet, name, this)
 		]
 	}
 
-	def sourceSets(Action<? super NamedDomainObjectContainer<XtextSourceDirectorySet>> configureAction) {
+	def sourceSets(Action<? super NamedDomainObjectContainer<XtextSourceSet>> configureAction) {
 		configureAction.execute(sourceSets)
 	}
 
