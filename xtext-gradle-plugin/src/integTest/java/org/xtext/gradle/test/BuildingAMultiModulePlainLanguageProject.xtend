@@ -13,52 +13,52 @@ class BuildingAMultiModulePlainLanguageProject extends AbstractIntegrationTest {
 
 	override setup() {
 		super.setup
-		buildFile << '''
-			subprojects {
-				apply plugin: 'org.xtext.builder'
-
-				configurations {
-					compile
-				}
-
-				dependencies {
-					compile 'org.eclipse.xtext:org.eclipse.xtend.lib:«xtextVersion»'
-					xtextLanguages 'org.eclipse.xtext:org.eclipse.xtend.core:«xtextVersion»'
-				}
-
-				xtext {
-					version = '«xtextVersion»'
-					languages {
-						xtend {
-							setup = 'org.eclipse.xtend.core.XtendStandaloneSetup'
-						}
-					}
-					sourceSets {
-						main {
-							srcDir 'src/main/java'
-						}
-					}
-				}
-
-				generateXtext.classpath .from(configurations.compile)
-
-				task jar(type:Jar) {
-					from(xtext.sourceSets.main.files)
-				}
-
-				artifacts {
-					'default' jar
-				}
-			}
-		'''
 		upStreamProject = createSubProject("upStream")
 		downStreamProject = createSubProject("downStream")
-		buildFile << '''
-			project('«downStreamProject.path»').dependencies {
+		upStreamProject.buildFile = plainLanguageProject
+		downStreamProject.buildFile = '''
+			«plainLanguageProject»
+
+			dependencies {
 				compile project('«upStreamProject.path»')
 			}
 		'''
 	}
+
+	private def getPlainLanguageProject() '''
+		apply plugin: 'org.xtext.builder'
+
+		configurations.create('compile')
+
+		dependencies {
+			compile 'org.eclipse.xtext:org.eclipse.xtend.lib:«xtextVersion»'
+			xtextLanguages 'org.eclipse.xtext:org.eclipse.xtend.core:«xtextVersion»'
+		}
+
+		xtext {
+			version = '«xtextVersion»'
+			languages {
+				xtend {
+					setup = 'org.eclipse.xtend.core.XtendStandaloneSetup'
+				}
+			}
+			sourceSets {
+				main {
+					srcDir 'src/main/java'
+				}
+			}
+		}
+
+		generateXtext.classpath .from(configurations.compile)
+
+		task jar(type:Jar) {
+			from(xtext.sourceSets.main.files)
+		}
+
+		artifacts {
+			'default' jar
+		}
+	'''
 
 	@Test
 	def void upStreamModelsCanBeReferenced() {

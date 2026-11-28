@@ -11,19 +11,13 @@ class BuildingAMultiModuleXtendProject extends AbstractXtendIntegrationTest {
 	ProjectUnderTest downStreamProject
 
 	override protected applyXtendPlugin() {
-		rootProject.buildFile << '''
-			subprojects {
-				«xtendPluginSnippet»
-			}
-		'''
-	}
-
-	override setup() {
-		super.setup
 		upStreamProject = rootProject.createSubProject("upStream")
 		downStreamProject = rootProject.createSubProject("downStream")
-		rootProject.buildFile << '''
-			project('«downStreamProject.path»').dependencies {
+		upStreamProject.buildFile = xtendPluginSnippet
+		downStreamProject.buildFile = '''
+			«xtendPluginSnippet»
+
+			dependencies {
 				«implementationScope» project('«upStreamProject.path»')
 			}
 		'''

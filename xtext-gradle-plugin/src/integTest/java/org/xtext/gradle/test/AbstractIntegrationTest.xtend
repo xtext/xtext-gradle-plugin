@@ -19,12 +19,14 @@ abstract class AbstractIntegrationTest {
 	@Before
 	def void setup() {
 		rootProject = tester.rootProject
+		createFile('settings.gradle', '''
+			dependencyResolutionManagement {
+				«repositories»
+			}
+		''')
 		buildFile = '''
 			plugins {
 				id 'org.xtext.builder' apply false
-			}
-			allprojects {
-				«repositories»
 			}
 		'''
 		createFile('gradle.properties', 'org.gradle.jvmargs=-XX:MaxMetaspaceSize=512m')
