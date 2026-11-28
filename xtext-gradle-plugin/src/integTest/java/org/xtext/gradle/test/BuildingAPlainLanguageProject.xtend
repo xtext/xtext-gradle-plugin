@@ -92,7 +92,7 @@ class BuildingAPlainLanguageProject extends AbstractIntegrationTest {
 	@Test
 	def void generateOnceFoldersAreNotCleanedByCleanBuilds() {
 		buildFile << '''xtext.languages.xtend.generator.outlet.cleanAutomatically = false'''
-		file('src/main/java/com/example/HelloWorld.xtend').content = '''
+		file('src/main/xtend/com/example/HelloWorld.xtend').content = '''
 			package com.example
 			class HelloWorld {}
 		'''
@@ -110,7 +110,7 @@ class BuildingAPlainLanguageProject extends AbstractIntegrationTest {
 	@Test
 	def void generateOnceFilesAreNotOverwrittenWhenTheirSourceChanges() {
 		buildFile << '''xtext.languages.xtend.generator.outlet.cleanAutomatically = false'''
-		val sourceFile = file('src/main/java/com/example/HelloWorld.xtend')
+		val sourceFile = file('src/main/xtend/com/example/HelloWorld.xtend')
 		sourceFile.content = '''
 			package com.example
 			class HelloWorld {}
@@ -126,7 +126,7 @@ class BuildingAPlainLanguageProject extends AbstractIntegrationTest {
 	@Test
 	def void generateOnceFoldersAreNotCleanedByGradleClean() {
 		buildFile << '''xtext.languages.xtend.generator.outlet.cleanAutomatically = false'''
-		file('src/main/java/com/example/HelloWorld.xtend').content = '''
+		file('src/main/xtend/com/example/HelloWorld.xtend').content = '''
 			package com.example
 			class HelloWorld {}
 		'''
