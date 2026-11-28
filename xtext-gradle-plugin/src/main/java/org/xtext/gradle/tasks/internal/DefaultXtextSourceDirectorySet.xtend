@@ -58,8 +58,8 @@ abstract class DefaultXtextSourceDirectorySet implements XtextSourceDirectorySet
 	}
 
 	override Set<File> getSrcDirs() {
-		val autoCleanedFolders = xtext.languages.filter[generator.outlets.exists[cleanAutomatically.get == true]].map [
-			output.getDir(generator.outlet)
+		val autoCleanedFolders = xtext.languages.map[generator.outlets].flatten.filter[cleanAutomatically.get].map [
+			output.getDir(it)
 		].filterNull.toSet
 		return objects.fileCollection.from(source).files.filter[!autoCleanedFolders.contains(it)].toSet
 	}

@@ -76,8 +76,8 @@ abstract class XtextGenerate extends DefaultTask {
 
 	@OutputDirectories
 	def getOutputDirectories() {
-		languages.filter[generator.outlets.exists[cleanAutomatically.get == true]].map [
-			sourceSetOutputs.getDir(generator.outlet)
+		languages.map[generator.outlets].flatten.filter[cleanAutomatically.get].map [
+			sourceSetOutputs.getDir(it)
 		].filterNull
 	}
 
