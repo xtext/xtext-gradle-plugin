@@ -8,8 +8,7 @@ import org.gradle.api.GradleException
  */
 class XtextJavaVersions {
 
-	static def JavaVersion closestTo(org.gradle.api.JavaVersion requested) {
-		val requestedLevel = Integer.parseInt(requested.majorVersion)
+	static def JavaVersion closestTo(int requestedLevel) {
 		val known = JavaVersion.values.sortBy[level]
 		val closest = known.findLast[level <= requestedLevel]
 		if (closest === null) {

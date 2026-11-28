@@ -5,6 +5,7 @@ import org.gradle.api.GradleException
 import org.junit.Test
 
 import static org.junit.Assert.*
+import static org.xtext.gradle.internal.builder.XtextJavaVersions.*
 
 class XtextJavaVersionsTest {
 
@@ -29,9 +30,5 @@ class XtextJavaVersionsTest {
 		} catch (GradleException e) {
 			assertEquals("Xtext cannot generate code for Java 7. The oldest supported version is Java 8.", e.message)
 		}
-	}
-
-	private def closestTo(int level) {
-		XtextJavaVersions.closestTo(org.gradle.api.JavaVersion.toVersion(level))
 	}
 }

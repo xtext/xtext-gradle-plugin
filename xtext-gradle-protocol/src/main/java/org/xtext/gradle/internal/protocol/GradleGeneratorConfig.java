@@ -2,8 +2,6 @@ package org.xtext.gradle.internal.protocol;
 
 import java.util.Set;
 
-import org.gradle.api.JavaVersion;
-
 import com.google.common.collect.Sets;
 
 public class GradleGeneratorConfig {
@@ -11,7 +9,7 @@ public class GradleGeneratorConfig {
 	private boolean generateGeneratedAnnotation = false;
 	private boolean includeDateInGeneratedAnnotation = false;
 	private String generatedAnnotationComment;
-	private JavaVersion javaSourceLevel = JavaVersion.VERSION_1_6;
+	private int javaSourceLevel;
 	private Set<GradleOutputConfig> outputConfigs = Sets.newHashSet();
 
 	public boolean isGenerateSyntheticSuppressWarnings() {
@@ -46,11 +44,14 @@ public class GradleGeneratorConfig {
 		this.generatedAnnotationComment = generatedAnnotationComment;
 	}
 
-	public JavaVersion getJavaSourceLevel() {
+	/**
+	 * The major version of Java that the generated code is for, like 17.
+	 */
+	public int getJavaSourceLevel() {
 		return javaSourceLevel;
 	}
 
-	public void setJavaSourceLevel(JavaVersion javaSourceLevel) {
+	public void setJavaSourceLevel(int javaSourceLevel) {
 		this.javaSourceLevel = javaSourceLevel;
 	}
 

@@ -8,6 +8,7 @@ import java.util.Map
 import java.util.Set
 import java.util.concurrent.Callable
 import org.gradle.api.GradleException
+import org.gradle.api.JavaVersion
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.artifacts.Configuration
@@ -82,7 +83,9 @@ class XtextBuilderPlugin implements Plugin<Project> {
 		settings.qualifiedName.convention(language.qualifiedName)
 		settings.fileExtensions.convention(language.fileExtensions)
 		settings.suppressWarningsAnnotation.convention(generator.suppressWarningsAnnotation)
-		settings.javaSourceLevel.convention(generator.javaSourceLevel)
+		val javaVersionOfTheBuild = settings.javaSourceLevel.get
+		settings.javaSourceLevel.convention(
+			generator.javaSourceLevel.orElse(javaCompilerVersion(sourceSet)).orElse(javaVersionOfTheBuild))
 		settings.generatedAnnotationActive.convention(generator.generatedAnnotation.active)
 		settings.dateIncludedInGeneratedAnnotation.convention(generator.generatedAnnotation.includeDate)
 		settings.generatedAnnotationComment.convention(generator.generatedAnnotation.comment)
@@ -101,6 +104,25 @@ class XtextBuilderPlugin implements Plugin<Project> {
 		generator.outlets.whenObjectRemoved [ outlet |
 			settings.outlets.remove(settings.outlets.getByName(outlet.name))
 		]
+	}
+
+	/**
+	 * The Java version that the Java compiler of the source set is set to. It has no value when there is no such compiler.
+	 */
+	private def Provider<Integer> javaCompilerVersion(XtextSourceSet sourceSet) {
+		project.provider [
+			val java = project.extensions.findByType(JavaPluginExtension)
+			val javaSourceSet = java?.sourceSets?.findByName(sourceSet.name)
+			if (javaSourceSet === null) {
+				return null
+			}
+			val javaCompile = project.tasks.named(javaSourceSet.compileJavaTaskName, JavaCompile).get
+			javaCompile.options.release.orNull ?: majorVersion(javaCompile.sourceCompatibility)
+		]
+	}
+
+	private def Integer majorVersion(Object javaVersion) {
+		Integer.parseInt(JavaVersion.toVersion(javaVersion).majorVersion)
 	}
 
 	private def Provider<Map<String, GradleSourceInstallerConfig>> getSourceInstallersByFileExtension() {
@@ -196,9 +218,6 @@ class XtextBuilderPlugin implements Plugin<Project> {
 		project.pluginManager.withPlugin("java-base") [
 			project.pluginManager.apply(XtextJavaLanguagePlugin)
 			val java = project.extensions.getByType(JavaPluginExtension)
-			xtext.languages.all [
-				generator.javaSourceLevel.convention(project.provider[java.sourceCompatibility.majorVersion])
-			]
 			java.sourceSets.all [ javaSourceSet |
 				val javaCompile = project.tasks.named(javaSourceSet.compileJavaTaskName, JavaCompile)
 				xtext.sourceSets.maybeCreate(javaSourceSet.name) => [ xtextSourceSet |
@@ -256,7 +275,11 @@ class XtextBuilderPlugin implements Plugin<Project> {
 			val settingsTask = project.tasks.register("xtextEclipseSettings", XtextEclipseSettings) [
 				group = "ide"
 				description = "Writes the Eclipse settings of the Xtext languages."
-				preferences.set(project.provider[new EclipsePreferenceMapper(project.projectDir, xtext).preferencesByLanguage])
+				preferences.set(project.provider [
+					val java = project.extensions.findByType(JavaPluginExtension)
+					val javaVersion = if (java !== null) majorVersion(java.sourceCompatibility)
+					new EclipsePreferenceMapper(project.projectDir, xtext, javaVersion).preferencesByLanguage
+				])
 			]
 
 			val eclipse = project.extensions.getByType(EclipseModel)

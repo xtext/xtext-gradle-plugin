@@ -45,6 +45,7 @@ abstract class XtextGenerate extends DefaultTask {
 			language.qualifiedName.convention(language.setup.map[replace("StandaloneSetup", "")])
 			language.fileExtensions.convention(#{language.name})
 			language.suppressWarningsAnnotation.convention(true)
+			language.javaSourceLevel.convention(Integer.parseInt(JavaVersion.current.majorVersion))
 			language.generatedAnnotationActive.convention(false)
 			language.dateIncludedInGeneratedAnnotation.convention(false)
 			language.outlets.configureEach[cleanAutomatically.convention(true)]
@@ -156,7 +157,7 @@ abstract class XtextGenerate extends DefaultTask {
 			generateGeneratedAnnotation = language.generatedAnnotationActive.get
 			includeDateInGeneratedAnnotation = language.dateIncludedInGeneratedAnnotation.get
 			generatedAnnotationComment = language.generatedAnnotationComment.orNull
-			javaSourceLevel = JavaVersion.toVersion(language.javaSourceLevel.orNull ?: JavaVersion.current.majorVersion)
+			javaSourceLevel = language.javaSourceLevel.get
 			outputConfigs = language.outlets.map [ outlet |
 				new GradleOutputConfig => [
 					outletName = outlet.name

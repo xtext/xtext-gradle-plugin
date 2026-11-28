@@ -28,7 +28,7 @@ class BuildingANonStandardXtendProject extends AbstractXtendIntegrationTest {
 	def void failsWhenTheJavaVersionIsTooOldForXtext() {
 		createHelloWorld
 		buildFile << '''
-			xtend.generator.javaSourceLevel = "1.7"
+			xtend.generator.javaSourceLevel = 7
 		'''
 
 		val result = buildAndFail('generateXtext')
@@ -37,10 +37,63 @@ class BuildingANonStandardXtendProject extends AbstractXtendIntegrationTest {
 	}
 
 	@Test
+	def void theJavaVersionIsTheSourceCompatibilityOfTheCompiler() {
+		buildFile << '''
+			java.sourceCompatibility = "11"
+			compileTestJava.sourceCompatibility = "17"
+		'''
+
+		val output = build('printJavaVersions').output
+
+		assertTrue(output.contains('generateXtext generates Java 11'))
+		assertTrue(output.contains('generateTestXtext generates Java 17'))
+	}
+
+	@Test
+	def void theJavaVersionIsTheReleaseOfTheCompilerIfItIsSet() {
+		buildFile << '''
+			java.sourceCompatibility = "17"
+			compileJava.options.release = 11
+		'''
+
+		val output = build('printJavaVersions').output
+
+		assertTrue(output.contains('generateXtext generates Java 11'))
+		assertTrue(output.contains('generateTestXtext generates Java 17'))
+	}
+
+	@Test
+	def void aJavaVersionSetOnTheLanguageWins() {
+		buildFile << '''
+			java.sourceCompatibility = "17"
+			xtend.generator.javaSourceLevel = 11
+		'''
+
+		val output = build('printJavaVersions').output
+
+		assertTrue(output.contains('generateXtext generates Java 11'))
+		assertTrue(output.contains('generateTestXtext generates Java 11'))
+	}
+
+	override setup() {
+		super.setup
+		buildFile << '''
+			tasks.register('printJavaVersions') {
+				def javaVersions = tasks.withType(org.xtext.gradle.tasks.XtextGenerate).collectEntries { generator ->
+					[generator.name, generator.languages.xtend.javaSourceLevel]
+				}
+				doLast {
+					javaVersions.each { generator, javaVersion -> println "${generator} generates Java ${javaVersion.get()}" }
+				}
+			}
+		'''
+	}
+
+	@Test
 	def void javaSourcesAreReadWithTheJavaVersionOfTheProject() {
 		buildFile << '''
 			java.sourceCompatibility = "17"
-			xtend.generator.javaSourceLevel = "1.8"
+			xtend.generator.javaSourceLevel = 8
 		'''
 		createFile('src/main/java/Point.java', '''
 			public record Point(int x, int y) {}

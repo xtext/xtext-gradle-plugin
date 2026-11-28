@@ -99,7 +99,13 @@ abstract class Language implements Named {
 
 abstract class GeneratorConfig {
 	abstract def Property<Boolean> getSuppressWarningsAnnotation()
-	abstract def Property<String> getJavaSourceLevel();
+
+	/**
+	 * The Java version of the generated code, for example 17.
+	 * By default each source set uses the version that its Java compiler is set to.
+	 */
+	abstract def Property<Integer> getJavaSourceLevel()
+
 	@Nested abstract def GeneratedAnnotationOptions getGeneratedAnnotation()
 	abstract def NamedDomainObjectContainer<Outlet> getOutlets()
 

@@ -39,9 +39,11 @@ abstract class LanguageSettings implements Named {
 	@Input
 	abstract def Property<Boolean> getSuppressWarningsAnnotation()
 
+	/**
+	 * The Java version of the generated code, for example 17. By default this is the version of the JVM that runs the build.
+	 */
 	@Input
-	@Optional
-	abstract def Property<String> getJavaSourceLevel()
+	abstract def Property<Integer> getJavaSourceLevel()
 
 	@Input
 	abstract def Property<Boolean> getGeneratedAnnotationActive()

@@ -53,6 +53,24 @@ class BuildingAPlainLanguageProject extends AbstractIntegrationTest {
 	}
 
 	@Test
+	def void theJavaVersionIsTheOneOfTheBuildWithoutAJavaCompiler() {
+		buildFile << '''
+			tasks.register('printJavaVersion') {
+				def javaVersion = tasks.named('generateXtext').flatMap { it.languages.xtend.javaSourceLevel }
+				doLast {
+					println "generates Java ${javaVersion.get()}, build runs on Java ${JavaVersion.current().majorVersion}"
+				}
+			}
+		'''
+
+		val output = build('printJavaVersion').output
+
+		val versions = java.util.regex.Pattern.compile('generates Java (\\d+), build runs on Java (\\d+)').matcher(output)
+		assertTrue(versions.find)
+		assertEquals(versions.group(2), versions.group(1))
+	}
+
+	@Test
 	def theGeneratorShouldNotRunWhenAllFilesAreUpToDate() {
 		file('src/main/xtend/HelloWorld.xtend').content = '''
 			class HelloWorld {}

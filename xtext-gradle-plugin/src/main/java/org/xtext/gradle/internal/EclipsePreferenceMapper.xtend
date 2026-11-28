@@ -4,19 +4,21 @@ import com.google.common.base.CharMatcher
 import java.io.File
 import java.util.Map
 import org.eclipse.xtend.lib.annotations.FinalFieldsConstructor
-import org.gradle.api.JavaVersion
 import org.xtext.gradle.Language
 import org.xtext.gradle.Outlet
 import org.xtext.gradle.SourceInstaller
 import org.xtext.gradle.XtextExtension
 
 /**
- * Translates the Xtext configuration of a project into the preferences understood by the Xtext Eclipse plugins.
+ * Translates the Xtext configuration of a project into the preferences that the Xtext Eclipse plugins read.
+ * Eclipse has one Java version for each language. A language without one uses the Java version of the project, if it
+ * has one.
  */
 @FinalFieldsConstructor
 class EclipsePreferenceMapper {
 	val File projectDir
 	val XtextExtension xtext
+	val Integer javaVersionOfTheProject
 
 	def Map<String, Map<String, String>> getPreferencesByLanguage() {
 		val preferencesByLanguage = <String, Map<String, String>>newLinkedHashMap
@@ -48,8 +50,9 @@ class EclipsePreferenceMapper {
 		if (generator.generatedAnnotation.comment.present) {
 			prefs.put("generatedAnnotationComment", generator.generatedAnnotation.comment.get)
 		}
-		if (generator.javaSourceLevel.present) {
-			prefs.put("targetJavaVersion", "JAVA" + JavaVersion.toVersion(generator.javaSourceLevel.get).majorVersion)
+		val javaVersion = generator.javaSourceLevel.orNull ?: javaVersionOfTheProject
+		if (javaVersion !== null) {
+			prefs.put("targetJavaVersion", "JAVA" + javaVersion)
 		}
 		prefs.put("useJavaCompilerCompliance", "false")
 		prefs
