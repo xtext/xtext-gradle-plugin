@@ -20,7 +20,7 @@ class WhenUsingXtendForTestsOnly extends AbstractXtendIntegrationTest {
 			}
 		'''
 
-		build("build")
+		build("testClasses")
 
 		file('build/xtend/test/HelloWorldTest.java').shouldExist
 		file('build/xtend/test/.HelloWorldTest.java._trace').shouldExist

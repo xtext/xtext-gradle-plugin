@@ -15,7 +15,7 @@ class WhenTheEclipsePluginIsApplied extends AbstractIntegrationTest {
 			apply plugin: 'eclipse'
 			apply plugin: 'org.xtext.builder'
 
-			sourceCompatibility = '1.6'
+			java.sourceCompatibility = '1.6'
 
 			xtext {
 				version = '«xtextVersion»'

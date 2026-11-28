@@ -14,7 +14,7 @@ class BuildingANonStandardXtendProject extends AbstractXtendIntegrationTest {
 	def void compilesToJava8SourceWhenConfigured() {
 		createHelloWorld
 		buildFile << '''
-			sourceCompatibility = "1.8"
+			java.sourceCompatibility = "1.8"
 		'''
 
 		build('generateXtext')
@@ -28,7 +28,7 @@ class BuildingANonStandardXtendProject extends AbstractXtendIntegrationTest {
 	def void compilesToJava7SourceWhenConfigured() {
 		createHelloWorld
 		buildFile << '''
-			sourceCompatibility = "1.7"
+			java.sourceCompatibility = "1.7"
 		'''
 
 		build('generateXtext')

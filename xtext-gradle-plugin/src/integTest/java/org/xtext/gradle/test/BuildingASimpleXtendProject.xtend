@@ -66,12 +66,12 @@ class BuildingASimpleXtendProject extends AbstractXtendIntegrationTest {
 			class DownStream{
 			}
 		''')
-		build("build")
+		build("testClasses")
 		val snapshot = snapshot(projectDir)
 
 		//remove the main sources from the test classpath
 		buildFile << "sourceSets.test.compileClasspath = configurations.testCompileClasspath"
-		build("build")
+		build("testClasses")
 
 		snapshot.assertChangedClasses("DownStream")
 	}
@@ -255,7 +255,7 @@ class BuildingASimpleXtendProject extends AbstractXtendIntegrationTest {
 			class HelloWorld {}
 		'''
 
-		build("build")
+		build("testClasses")
 	}
 
 	@Test
@@ -269,7 +269,7 @@ class BuildingASimpleXtendProject extends AbstractXtendIntegrationTest {
 			class HelloWorld {}
 		'''
 
-		build("build")
+		build("testClasses")
 	}
 
 	@Test
