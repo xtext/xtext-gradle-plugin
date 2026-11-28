@@ -25,20 +25,6 @@ class BuildingANonStandardXtendProject extends AbstractXtendIntegrationTest {
 	}
 
 	@Test
-	def void compilesToJava7SourceWhenConfigured() {
-		createHelloWorld
-		buildFile << '''
-			java.sourceCompatibility = "1.7"
-		'''
-
-		build('generateXtext')
-
-		val generatedJava = file('build/xtend/main/HelloWorld.java').contentAsString
-		val anonymousInnerClass = Pattern.compile('''new \w*<String>\(\) \{''')
-		assertTrue(anonymousInnerClass.matcher(generatedJava).find)
-	}
-
-	@Test
 	def void failsOnConstantBooleanExpressionWhenConfigured() {
 		createFile('src/main/java/HelloWorld.xtend', '''
 			class HelloWorld {

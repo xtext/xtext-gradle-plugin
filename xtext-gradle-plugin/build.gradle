@@ -1,10 +1,9 @@
-description 'A plugin for invoking Xtext base Code generators'
+plugins {
+	id 'org.xtext.xtend'
+	id 'com.gradle.plugin-publish'
+}
 
-apply plugin: 'org.xtext.xtend'
-apply plugin: 'java-gradle-plugin'
-apply plugin: 'com.gradle.plugin-publish'
-apply plugin: 'maven-publish'
-
+description = 'A plugin for invoking Xtext base Code generators'
 group = 'org.xtext'
 version = findProperty('releaseVersion')
 
@@ -16,28 +15,25 @@ sourceSets {
 }
 
 gradlePlugin {
+	website = 'https://www.eclipse.org/Xtext/'
+	vcsUrl = 'https://github.com/xtext/xtext-gradle-plugin'
 	plugins {
 		xtext {
 			id = "org.xtext.builder"
 			displayName = "Xtext Gradle Plugin"
 			description = "A Gradle plugin for generating code with Xtext"
 			implementationClass = "org.xtext.gradle.XtextBuilderPlugin"
+			tags = ['Xtext', 'Xtend', 'DSL']
 		}
 		xtend {
 			id = "org.xtext.xtend"
 			displayName = "Xtend Gradle Plugin"
 			description = "A Gradle plugin for the Xtend language"
 			implementationClass = "org.xtext.gradle.XtendLanguagePlugin"
+			tags = ['Xtext', 'Xtend', 'DSL']
 		}
 	}
 	testSourceSets sourceSets.integTest
-}
-
-pluginBundle {
-	website = 'https://www.eclipse.org/Xtext/'
-	vcsUrl = 'https://github.com/xtext/xtext-gradle-plugin'
-	description = 'Gradle plugins for generating code with Xtext/Xtend'
-	tags = ['Xtext', 'Xtend', 'DSL']
 }
 
 configurations {
@@ -64,7 +60,7 @@ configurations {
 dependencies {
 	builder project(':xtext-gradle-builder')
 	implementation "org.eclipse.xtend:org.eclipse.xtend.lib:$minimumXtextVersion"
-	implementation 'com.google.guava:guava:27.1-jre'
+	implementation 'com.google.guava:guava:33.5.0-jre'
 	implementation 'org.eclipse.platform:org.eclipse.equinox.preferences:3.6.1'
 	implementation 'org.eclipse.platform:org.eclipse.equinox.common:3.8.0'
 	implementation 'org.osgi:org.osgi.framework:1.8.0'
@@ -72,7 +68,8 @@ dependencies {
 		transitive = false
 	}
 	protocol project(':xtext-gradle-protocol')
-	testImplementation 'org.ow2.asm:asm:9.4'
+	testImplementation gradleApi()
+	testImplementation 'org.ow2.asm:asm:9.11.1'
 }
 
 javadoc.dependsOn generateXtext
@@ -87,7 +84,7 @@ processResources {
 	from({zipTree(configurations.protocol.singleFile)})
 }
 
-tasks.withType(Test) {
+tasks.withType(Test).configureEach {
 	def testkitDir = System.getenv("CI") ? gradle.gradleUserHomeDir : "$rootDir/testkit-dir"
 	systemProperty 'gradle.project.version', version
 	systemProperty 'org.gradle.testkit.dir', testkitDir

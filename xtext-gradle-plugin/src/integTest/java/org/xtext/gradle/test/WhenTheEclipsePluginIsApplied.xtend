@@ -15,7 +15,7 @@ class WhenTheEclipsePluginIsApplied extends AbstractIntegrationTest {
 			apply plugin: 'eclipse'
 			apply plugin: 'org.xtext.builder'
 
-			java.sourceCompatibility = '1.6'
+			java.sourceCompatibility = '1.8'
 
 			xtext {
 				version = '«xtextVersion»'
@@ -53,7 +53,7 @@ class WhenTheEclipsePluginIsApplied extends AbstractIntegrationTest {
 		prefs.shouldContain('generateGeneratedAnnotation', false)
 		prefs.shouldContain('includeDateInGenerated', false)
 		prefs.shouldContain('useJavaCompilerCompliance', false)
-		prefs.shouldContain('targetJavaVersion', 'JAVA6')
+		prefs.shouldContain('targetJavaVersion', 'JAVA8')
 		prefs.shouldContain('outlet.DEFAULT_OUTPUT.userOutputPerSourceFolder', true)
 		prefs.shouldContain('outlet.DEFAULT_OUTPUT.installDslAsPrimarySource', false)
 		prefs.shouldContain('outlet.DEFAULT_OUTPUT.hideLocalSyntheticVariables', true)

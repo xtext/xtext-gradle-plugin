@@ -1,6 +1,8 @@
-description 'A small wrapper for Xtext to make it easier to use from Gradle'
+plugins {
+	id 'org.xtext.xtend'
+}
 
-apply plugin: 'org.xtext.xtend'
+description = 'A small wrapper for Xtext to make it easier to use from Gradle'
 
 dependencies {
 	compileOnly project(':xtext-gradle-protocol')

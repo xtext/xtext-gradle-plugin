@@ -187,7 +187,7 @@ class XtextBuilderPlugin implements Plugin<Project> {
 					throw new GradleException('''Could not infer Xtext classpath for «task», because xtext.version was not set and no xtext libraries were found in «task.classpath» or «languages»''')
 				}
 			}
-			val minimumVersion = "2.17.1"
+			val minimumVersion = "2.40.0"
 			if (version !== null && new ComparableVersion(version) < new ComparableVersion(minimumVersion)) {
 				throw new GradleException('''Xtext «version» is no longer supported. The minimum version is «minimumVersion»''')
 
