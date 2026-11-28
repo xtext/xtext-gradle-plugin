@@ -94,6 +94,28 @@ class WhenTheEclipsePluginIsApplied extends AbstractIntegrationTest {
 		file('.settings/org.eclipse.xtend.core.Xtend.prefs').shouldExist
 	}
 
+	@Test
+	def void settingsAreGeneratedWithoutTheJavaPlugin() {
+		buildFile.content = '''
+			plugins {
+				id 'eclipse'
+				id 'org.xtext.builder'
+			}
+
+			xtext {
+				languages {
+					xtend {
+						setup = 'org.eclipse.xtend.core.XtendStandaloneSetup'
+					}
+				}
+			}
+		'''
+
+		build('xtextEclipseSettings')
+
+		file('.settings/org.eclipse.xtend.core.Xtend.prefs').shouldExist
+	}
+
 	def shouldContain(EclipsePreferences prefs, String key, Object value) {
 		assertEquals(value.toString, prefs.get(key, null))
 	}
