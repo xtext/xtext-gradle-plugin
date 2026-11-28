@@ -145,7 +145,7 @@ abstract class XtextGenerate extends DefaultTask {
 				if (change.normalizedPath.isEmpty) {
 					request.dirtyClasspathEntries += change.file
 				} else {
-					val root = classpathRoots.findFirst[change.file.path.startsWith(it.path)]
+					val root = classpathRoots.findFirst[change.file.toPath.startsWith(toPath)]
 					if (root !== null) {
 						request.dirtyClasspathEntries += root
 					} else {
