@@ -38,7 +38,11 @@ class DefaultXtextSourceSet implements XtextSourceSet {
 	}
 
 	override getToolingConfigurationName() {
-		"xtextTooling" + name.toFirstUpper
+		if (name == "main") {
+			"xtextTooling"
+		} else {
+			name + "XtextTooling"
+		}
 	}
 
 	override String toString() {

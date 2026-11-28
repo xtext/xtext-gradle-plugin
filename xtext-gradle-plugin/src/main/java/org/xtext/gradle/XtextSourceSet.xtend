@@ -28,6 +28,8 @@ interface XtextSourceSet extends Named {
 
 	/**
 	 * The name of the configuration that holds Xtext and the languages for this source set.
+	 * It is xtextTooling for the main source set. For the other source sets, the name of the source set comes first,
+	 * as in testXtextTooling.
 	 */
 	def String getToolingConfigurationName()
 }

@@ -21,6 +21,14 @@ class XtendLanguagePluginTest extends AbstractPluginTest {
 	}
 	
 	@Test
+	def void toolingConfigurationsAreNamedLikeTheConfigurationsOfTheJavaPlugin() {
+		project.apply(pluginClass)
+
+		assertNotNull(project.configurations.findByName('xtextTooling'))
+		assertNotNull(project.configurations.findByName('testXtextTooling'))
+	}
+
+	@Test
 	def void generateXtextTasksAreAvailable() {
 		project.apply(pluginClass)
 		
