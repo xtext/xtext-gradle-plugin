@@ -27,6 +27,7 @@ import org.xtext.gradle.tasks.XtextEclipseSettings
 import org.xtext.gradle.tasks.XtextExtension
 import org.xtext.gradle.tasks.XtextGenerate
 import org.xtext.gradle.tasks.XtextSourceDirectorySet
+import org.xtext.gradle.tasks.internal.EclipsePreferenceMapper
 import org.xtext.gradle.tasks.internal.GeneratedFilesService
 import org.xtext.gradle.tasks.internal.InstallDebugInfo
 
@@ -196,8 +197,7 @@ class XtextBuilderPlugin implements Plugin<Project> {
 	private def integrateWithEclipsePlugin() {
 		project.plugins.withType(EclipsePlugin) [
 			val settingsTask = project.tasks.register("xtextEclipseSettings", XtextEclipseSettings) [
-				languages = xtext.languages
-				sourceSets = xtext.sourceSets
+				preferences.set(project.provider[new EclipsePreferenceMapper(project.projectDir, xtext).preferencesByLanguage])
 			]
 
 			val eclipse = project.extensions.getByType(EclipseModel)
