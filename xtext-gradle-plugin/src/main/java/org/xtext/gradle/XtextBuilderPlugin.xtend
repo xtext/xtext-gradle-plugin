@@ -67,7 +67,6 @@ class XtextBuilderPlugin implements Plugin<Project> {
 
 	private def setupXtextClasspath(XtextSourceDirectorySet sourceSet, TaskProvider<XtextGenerate> generatorTask) {
 		val xtextTooling = project.configurations.create(sourceSet.qualifyConfigurationName("xtextTooling"))
-		generatorTask.configure[xtextClasspath.from(xtextTooling)]
 		xtextTooling.extendsFrom(xtextLanguages)
 		#[
 			'org.eclipse.xtext:org.eclipse.xtext',
@@ -81,6 +80,9 @@ class XtextBuilderPlugin implements Plugin<Project> {
 			project.dependencies.enforcedPlatform('''org.eclipse.xtext:xtext-dev-bom'''))
 
 		val xtextVersion = new LazyXtextVersion(xtext, xtextLanguages, generatorTask)
+		generatorTask.configure [
+			xtextClasspath.from(project.provider[if (xtextVersion.getVersion === null) project.files() else xtextTooling])
+		]
 		xtextTooling.resolutionStrategy.eachDependency [
 			val version = xtextVersion.getVersion
 			if (version === null) {
@@ -181,11 +183,7 @@ class XtextBuilderPlugin implements Plugin<Project> {
 
 		def String getVersion() {
 			if (version === null) {
-				val task = task.get
-				version = xtext.getXtextVersion(task.classpath) ?: xtext.getXtextVersion(languages)
-				if (version === null && !task.mainSources.empty) {
-					throw new GradleException('''Could not infer Xtext classpath for «task», because xtext.version was not set and no xtext libraries were found in «task.classpath» or «languages»''')
-				}
+				version = xtext.getXtextVersion(task.get.classpath) ?: xtext.getXtextVersion(languages)
 			}
 			if (version !== null && new ComparableVersion(version) < new ComparableVersion(MinimumVersions.XTEXT)) {
 				throw new GradleException('''Xtext «version» is no longer supported. The minimum version is «MinimumVersions.XTEXT»''')

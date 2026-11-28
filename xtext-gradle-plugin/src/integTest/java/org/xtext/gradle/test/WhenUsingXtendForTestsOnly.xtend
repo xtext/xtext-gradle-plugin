@@ -2,6 +2,8 @@ package org.xtext.gradle.test
 
 import org.junit.Test
 
+import static org.junit.Assert.*
+
 class WhenUsingXtendForTestsOnly extends AbstractXtendIntegrationTest {
 
 	override getImplementationScope() {
@@ -24,5 +26,16 @@ class WhenUsingXtendForTestsOnly extends AbstractXtendIntegrationTest {
 
 		file('build/xtend/test/HelloWorldTest.java').shouldExist
 		file('build/xtend/test/.HelloWorldTest.java._trace').shouldExist
+	}
+
+	@Test
+	def theBuildFailsWhenASourceSetWithoutXtextLibrariesContainsXtendFiles() {
+		file('src/main/java/HelloWorld.xtend').content = '''
+			class HelloWorld {}
+		'''
+
+		val result = buildAndFail("generateXtext")
+
+		assertTrue(result.output.contains("The Xtext classpath of :generateXtext is empty"))
 	}
 }

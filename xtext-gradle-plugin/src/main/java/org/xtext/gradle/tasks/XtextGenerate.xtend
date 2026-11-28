@@ -7,6 +7,7 @@ import java.util.Collection
 import java.util.Set
 import org.eclipse.xtend.lib.annotations.Accessors
 import org.gradle.api.DefaultTask
+import org.gradle.api.GradleException
 import org.gradle.api.JavaVersion
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.tasks.Classpath
@@ -89,6 +90,9 @@ abstract class XtextGenerate extends DefaultTask {
 
 	@TaskAction
 	def generate(InputChanges inputs) {
+		if (xtextClasspath.empty) {
+			throw new GradleException('''The Xtext classpath of «path» is empty. Set xtext.version or add the Xtext libraries to the classpath of the task or to the xtextLanguages configuration.''')
+		}
 		generatedFiles = newHashSet
 		initializeBuilder
 
