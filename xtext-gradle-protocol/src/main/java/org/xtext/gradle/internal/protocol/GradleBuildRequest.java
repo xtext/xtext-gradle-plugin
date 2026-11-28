@@ -15,6 +15,8 @@ public class GradleBuildRequest {
 	private File projectDir;
 	private String projectName;
 	private boolean incremental;
+	private String indexVersionOfGeneratedCode;
+	private String nextIndexVersion;
 	private final Set<File> allFiles = Sets.newHashSet();
 	private final Set<File> dirtyFiles = Sets.newHashSet();
 	private final Set<File> deletedFiles = Sets.newHashSet();
@@ -33,6 +35,28 @@ public class GradleBuildRequest {
 
 	public void setIncremental(boolean incremental) {
 		this.incremental = incremental;
+	}
+
+	/**
+	 * Names the state of the index that the code on disk was generated from. It is null when that is not known.
+	 */
+	public String getIndexVersionOfGeneratedCode() {
+		return indexVersionOfGeneratedCode;
+	}
+
+	public void setIndexVersionOfGeneratedCode(String indexVersionOfGeneratedCode) {
+		this.indexVersionOfGeneratedCode = indexVersionOfGeneratedCode;
+	}
+
+	/**
+	 * The name that the state of the index gets when this build succeeds.
+	 */
+	public String getNextIndexVersion() {
+		return nextIndexVersion;
+	}
+
+	public void setNextIndexVersion(String nextIndexVersion) {
+		this.nextIndexVersion = nextIndexVersion;
 	}
 
 	public Set<File> getAllFiles() {

@@ -1,5 +1,7 @@
 package org.xtext.gradle.tasks;
 
+import com.google.common.io.Files
+import java.util.UUID
 import org.gradle.api.Action
 import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
@@ -7,11 +9,13 @@ import org.gradle.api.JavaVersion
 import org.gradle.api.NamedDomainObjectContainer
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.FileTree
+import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Classpath
 import org.gradle.api.tasks.IgnoreEmptyDirectories
 import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.Internal
+import org.gradle.api.tasks.LocalState
 import org.gradle.api.tasks.Nested
 import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.OutputDirectories
@@ -30,6 +34,8 @@ import org.xtext.gradle.internal.protocol.GradleGeneratorConfig
 import org.xtext.gradle.internal.protocol.GradleOutputConfig
 import org.xtext.gradle.internal.XtextBuilders
 
+import static java.nio.charset.StandardCharsets.UTF_8
+
 /**
  * Validates the files of Xtext languages and generates code from them.
  */
@@ -43,6 +49,7 @@ abstract class XtextGenerate extends DefaultTask {
 	new() {
 		options.incremental.convention(true)
 		options.encoding.convention("UTF-8")
+		indexVersionFile.convention(project.layout.buildDirectory.file('''tmp/«name»/xtext-index-version'''))
 		languages.configureEach [ language |
 			language.qualifiedName.convention(language.setup.map[replace("StandaloneSetup", "")])
 			language.fileExtensions.convention(#{language.name})
@@ -104,6 +111,13 @@ abstract class XtextGenerate extends DefaultTask {
 		action.execute(options)
 	}
 
+	/**
+	 * Names the state of the Xtext index that the generated code was made from. The index is kept in the memory of
+	 * one Gradle daemon. When the daemon that runs this task does not have that state, everything is generated again.
+	 */
+	@LocalState
+	abstract def RegularFileProperty getIndexVersionFile()
+
 	@InputFiles
 	@SkipWhenEmpty
 	@IgnoreEmptyDirectories
@@ -134,9 +148,14 @@ abstract class XtextGenerate extends DefaultTask {
 		}
 		val request = createBuildRequest
 		addIncrementalInputs(request, inputs)
+		val indexVersionFile = indexVersionFile.get.asFile
+		request.indexVersionOfGeneratedCode = if (indexVersionFile.exists) Files.asCharSource(indexVersionFile, UTF_8).read
+		request.nextIndexVersion = UUID.randomUUID.toString
 		builders.get.withBuilder(languages.map[setup.get].toSet, options.encoding.get, xtextClasspath.files) [
 			build(request)
 		]
+		Files.createParentDirs(indexVersionFile)
+		Files.asCharSink(indexVersionFile, UTF_8).write(request.nextIndexVersion)
 	}
 
 	private def createBuildRequest() {

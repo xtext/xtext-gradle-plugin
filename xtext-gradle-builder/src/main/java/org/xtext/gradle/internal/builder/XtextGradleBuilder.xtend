@@ -44,6 +44,7 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 	val index = new GradleResourceDescriptions
 	val dependencyHashes = new ConcurrentHashMap<File, HashCode>
 	val generatedMappings = new ConcurrentHashMap<String, Source2GeneratedMapping>
+	val indexVersions = new ConcurrentHashMap<String, String>
 	val sharedInjector = Guice.createInjector
 	val incrementalbuilder = sharedInjector.getInstance(IncrementalBuilder)
 	val debugInfoInstaller = sharedInjector.getInstance(DebugInfoInstaller)
@@ -62,6 +63,9 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 		val containerHandle = gradleRequest.containerHandle
 		val validator = new GradleValidationCallback(gradleRequest.logger)
 
+		if (indexVersions.get(containerHandle) != gradleRequest.indexVersionOfGeneratedCode) {
+			rebuildFromScratch(gradleRequest)
+		}
 		indexChangedClasspathEntries(gradleRequest)
 
 		val request = new BuildRequest => [
@@ -91,6 +95,16 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 		val resultingIndex = result.indexState
 		index.setContainer(containerHandle, resultingIndex.resourceDescriptions)
 		generatedMappings.put(containerHandle, resultingIndex.fileMappings)
+		indexVersions.put(containerHandle, gradleRequest.nextIndexVersion)
+	}
+
+	/**
+	 * The index is kept in memory. The code on disk was generated from another state of it, for example by another
+	 * Gradle daemon. The changes that Gradle reports are relative to that other state, so they cannot be applied.
+	 */
+	private def rebuildFromScratch(GradleBuildRequest gradleRequest) {
+		gradleRequest.incremental = false
+		gradleRequest.dirtyClasspathEntries += gradleRequest.allClasspathEntries
 	}
 
 	private def indexChangedClasspathEntries(GradleBuildRequest gradleRequest) {
