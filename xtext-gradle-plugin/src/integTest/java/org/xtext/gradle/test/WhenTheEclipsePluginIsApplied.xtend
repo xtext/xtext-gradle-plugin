@@ -113,6 +113,91 @@ class WhenTheEclipsePluginIsApplied extends AbstractIntegrationTest {
 	}
 
 	@Test
+	def void settingsThatAreRemovedFromTheBuildAreRemovedFromTheFile() {
+		val extraSourceFolder = "xtext.sourceSets.main.sources.srcDir 'src/model'"
+		buildFile << extraSourceFolder
+		build('xtextEclipseSettings')
+		val before = new XtextEclipsePreferences(projectDir, 'org.eclipse.xtend.core.Xtend')
+		before.load
+		before.shouldContain('outlet.DEFAULT_OUTPUT.sourceFolder.src/model.directory', 'build/xtend/main')
+
+		buildFile.content = buildFile.contentAsString
+			.replace("error 'org.eclipse.xtend.some.some.issue'", "")
+			.replace("preferences('org.eclipse.xtend.some.pref' : true)", "")
+			.replace(extraSourceFolder, "")
+		build('xtextEclipseSettings')
+
+		val prefs = new XtextEclipsePreferences(projectDir, 'org.eclipse.xtend.core.Xtend')
+		prefs.load
+		assertNull(prefs.get('org.eclipse.xtend.some.some.issue', null))
+		assertNull(prefs.get('org.eclipse.xtend.some.pref', null))
+		assertNull(prefs.get('outlet.DEFAULT_OUTPUT.sourceFolder.src/model.directory', null))
+		prefs.shouldContain('outlet.DEFAULT_OUTPUT.sourceFolder.src/main/java.directory', 'build/xtend/main')
+		prefs.shouldContain('generateSuppressWarnings', true)
+	}
+
+	@Test
+	def void theSettingsOfALanguageThatWasRemovedAreRemoved() {
+		val otherLanguage = '''
+			xtext.languages {
+				other {
+					setup = 'org.example.OtherStandaloneSetup'
+				}
+			}
+		'''
+		buildFile << otherLanguage
+		build('xtextEclipseSettings')
+		file('.settings/org.example.Other.prefs').shouldExist
+
+		buildFile.content = buildFile.contentAsString.replace(otherLanguage, "")
+		build('xtextEclipseSettings')
+
+		file('.settings/org.example.Other.prefs').shouldNotExist
+		file('.settings/org.eclipse.xtend.core.Xtend.prefs').shouldExist
+	}
+
+	@Test
+	def void settingsFromSomeoneElseAreKeptWhenTheirLanguageWasRemoved() {
+		val otherLanguage = '''
+			xtext.languages {
+				other {
+					setup = 'org.example.OtherStandaloneSetup'
+				}
+			}
+		'''
+		buildFile << otherLanguage
+		build('xtextEclipseSettings')
+		val editedInEclipse = new XtextEclipsePreferences(projectDir, 'org.example.Other')
+		editedInEclipse.load
+		editedInEclipse.put('set.in.eclipse', 'true')
+		editedInEclipse.save
+
+		buildFile.content = buildFile.contentAsString.replace(otherLanguage, "")
+		build('xtextEclipseSettings')
+
+		val prefs = new XtextEclipsePreferences(projectDir, 'org.example.Other')
+		prefs.load
+		assertEquals(#['set.in.eclipse'], prefs.keys.toList)
+	}
+
+	@Test
+	def void settingsFromSomeoneElseAreKept() {
+		build('xtextEclipseSettings')
+		val editedInEclipse = new XtextEclipsePreferences(projectDir, 'org.eclipse.xtend.core.Xtend')
+		editedInEclipse.load
+		editedInEclipse.put('set.in.eclipse', 'true')
+		editedInEclipse.save
+
+		buildFile.content = buildFile.contentAsString.replace("preferences('org.eclipse.xtend.some.pref' : true)", "")
+		build('xtextEclipseSettings')
+
+		val prefs = new XtextEclipsePreferences(projectDir, 'org.eclipse.xtend.core.Xtend')
+		prefs.load
+		prefs.shouldContain('set.in.eclipse', true)
+		assertNull(prefs.get('org.eclipse.xtend.some.pref', null))
+	}
+
+	@Test
 	def void settingsAreGeneratedWithoutTheJavaPlugin() {
 		buildFile.content = '''
 			plugins {
