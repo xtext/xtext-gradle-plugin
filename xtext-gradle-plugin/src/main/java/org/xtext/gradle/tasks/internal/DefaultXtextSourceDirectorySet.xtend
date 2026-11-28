@@ -53,9 +53,7 @@ abstract class DefaultXtextSourceDirectorySet implements XtextSourceDirectorySet
 
 	override FileTree getFiles() {
 		if (files === null) {
-			files = fileOperations.configurableFiles(srcDirs).asFileTree.matching(filter).matching [
-				xtext.languages.map[fileExtensions.get].flatten.map["**/*." + it]
-			]
+			files = fileOperations.configurableFiles(srcDirs).asFileTree.matching(filter)
 		}
 		return files
 	}
