@@ -10,8 +10,8 @@ class XtextJavaLanguagePlugin implements Plugin<Project> {
 		project.plugins.<XtextBuilderPlugin>apply(XtextBuilderPlugin)
 		val xtext = project.extensions.getByType(XtextExtension)
 		xtext.languages.maybeCreate("java") => [
-			setup.set("org.eclipse.xtext.java.JavaSourceLanguageSetup")
-			qualifiedName.set("org.eclipse.xtext.java.Java")
+			setup.convention("org.eclipse.xtext.java.JavaSourceLanguageSetup")
+			qualifiedName.convention("org.eclipse.xtext.java.Java")
 			generator.outlets.clear
 		]
 	}

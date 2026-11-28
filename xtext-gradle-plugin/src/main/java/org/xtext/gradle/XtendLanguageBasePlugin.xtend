@@ -21,14 +21,10 @@ class XtendLanguageBasePlugin implements Plugin<Project> {
 			project.dependencies.add(qualifyConfigurationName('xtextTooling'),
 				'org.eclipse.xtext:org.eclipse.xtend.core')
 		]
-		val xtend = xtext.languages.create("xtend") [
-			setup.set("org.eclipse.xtend.core.XtendStandaloneSetup")
-			generator.outlet => [
-				producesJava.set(true)
-			]
-			debugger => [
-				sourceInstaller.set(SourceInstaller.SMAP.name)
-			]
+		val xtend = xtext.languages.maybeCreate("xtend") => [
+			setup.convention("org.eclipse.xtend.core.XtendStandaloneSetup")
+			generator.outlet.producesJava.convention(true)
+			debugger.sourceInstaller.convention(SourceInstaller.SMAP.name)
 		]
 		project.extensions.add("xtend", xtend)
 		val java = project.extensions.getByType(JavaPluginExtension)
