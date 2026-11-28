@@ -3,6 +3,8 @@ package org.xtext.gradle.test
 import org.junit.Test
 import org.xtext.gradle.test.GradleBuildTester.ProjectUnderTest
 
+import static org.junit.Assert.*
+
 class BuildingAMultiModuleXtendProject extends AbstractXtendIntegrationTest {
 
 	ProjectUnderTest upStreamProject
@@ -59,8 +61,9 @@ class BuildingAMultiModuleXtendProject extends AbstractXtendIntegrationTest {
 		upStream.content = '''
 			class A implements Cloneable {}
 		'''
-		build("build")
+		val result = build("build")
 		snapshot.assertChangedClasses("B")
+		assertTrue(result.output.contains("Reusing configuration cache."))
 	}
 
 	@Test

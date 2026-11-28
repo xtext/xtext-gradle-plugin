@@ -5,6 +5,7 @@ import java.io.File
 import java.nio.charset.StandardCharsets
 import java.util.Collections
 import java.util.Set
+import java.util.regex.Pattern
 import org.apache.maven.artifact.versioning.ComparableVersion
 import org.eclipse.xtend.lib.annotations.Accessors
 import org.gradle.testkit.runner.BuildResult
@@ -19,6 +20,9 @@ import static org.junit.Assert.*
 
 class GradleBuildTester extends ExternalResource {
 	public final static ComparableVersion GRADLE_VERSION = new ComparableVersion(System.getProperty("gradle.version", MinimumVersions.GRADLE))
+	final static Pattern UNEXPECTED_FAILURE = Pattern.compile(
+		"Deprecated Gradle features were used|problems? w(as|ere) found \\w+ the configuration cache|Configuration cache state could not be cached"
+	)
 	val temp = new TemporaryFolder
 	ProjectUnderTest rootProject
 	GradleRunner gradle
@@ -47,8 +51,9 @@ class GradleBuildTester extends ExternalResource {
 
 	def BuildResult buildAndFail(String... tasks) {
 		val result = gradle.withArguments(tasks + defaultArguments).buildAndFail
-		if (result.output.contains("Deprecated Gradle features were used")) {
-			fail("The build used deprecated Gradle features:\n" + result.output)
+		val unexpectedFailure = UNEXPECTED_FAILURE.matcher(result.output)
+		if (unexpectedFailure.find) {
+			fail("The build failed for an unexpected reason: " + unexpectedFailure.group + "\n" + result.output)
 		}
 		result
 	}
@@ -58,7 +63,8 @@ class GradleBuildTester extends ExternalResource {
 			"-Dhttp.connectionTimeout=120000",
 			"-Dhttp.socketTimeout=120000",
 			"-s",
-			"--warning-mode=fail"
+			"--warning-mode=fail",
+			"--configuration-cache"
 		]
 	}
 
