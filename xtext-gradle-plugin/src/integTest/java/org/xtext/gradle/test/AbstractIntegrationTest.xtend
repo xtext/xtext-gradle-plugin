@@ -5,7 +5,7 @@ import org.gradle.testkit.runner.BuildResult
 import org.gradle.testkit.runner.BuildTask
 import org.junit.Before
 import org.junit.Rule
-import org.xtext.gradle.MinimumVersions
+import org.xtext.gradle.internal.MinimumVersions
 import org.xtext.gradle.test.GradleBuildTester.ProjectUnderTest
 
 abstract class AbstractIntegrationTest {

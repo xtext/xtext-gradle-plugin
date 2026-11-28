@@ -4,7 +4,7 @@ import org.junit.Test
 import org.objectweb.asm.ClassReader
 import org.objectweb.asm.ClassVisitor
 import org.objectweb.asm.Opcodes
-import org.xtext.gradle.protocol.GradleInstallDebugInfoRequest.SourceInstaller
+import org.xtext.gradle.internal.protocol.GradleInstallDebugInfoRequest.SourceInstaller
 
 import static org.junit.Assert.*
 

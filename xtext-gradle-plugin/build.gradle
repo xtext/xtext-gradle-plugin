@@ -80,7 +80,7 @@ def minimumVersions = tasks.register('minimumVersions', WriteProperties) {
 processResources {
 	inputs.files(configurations.protocol)
 	from(minimumVersions) {
-		into 'org/xtext/gradle'
+		into 'org/xtext/gradle/internal'
 	}
 	from(configurations.builder) {
 		rename {

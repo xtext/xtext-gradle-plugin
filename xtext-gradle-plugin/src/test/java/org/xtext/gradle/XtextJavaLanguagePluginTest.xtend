@@ -1,7 +1,6 @@
 package org.xtext.gradle
 
 import org.junit.Test
-import org.xtext.gradle.tasks.XtextExtension
 
 import static org.junit.Assert.*
 

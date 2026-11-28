@@ -21,11 +21,11 @@ import org.gradle.work.ChangeType
 import org.gradle.work.DisableCachingByDefault
 import org.gradle.work.Incremental
 import org.gradle.work.InputChanges
-import org.xtext.gradle.protocol.GradleBuildRequest
-import org.xtext.gradle.protocol.GradleGeneratorConfig
-import org.xtext.gradle.protocol.GradleOutputConfig
-import org.xtext.gradle.tasks.internal.GeneratedFilesService
-import org.xtext.gradle.tasks.internal.IncrementalXtextBuilderProvider
+import org.xtext.gradle.internal.protocol.GradleBuildRequest
+import org.xtext.gradle.internal.protocol.GradleGeneratorConfig
+import org.xtext.gradle.internal.protocol.GradleOutputConfig
+import org.xtext.gradle.internal.GeneratedFilesService
+import org.xtext.gradle.internal.IncrementalXtextBuilderProvider
 
 @DisableCachingByDefault(because = "Build cache support is not implemented")
 abstract class XtextGenerate extends DefaultTask {

@@ -5,9 +5,7 @@ import org.gradle.api.Project
 import org.gradle.api.plugins.ExtensionAware
 import org.gradle.api.plugins.JavaBasePlugin
 import org.gradle.api.plugins.JavaPluginExtension
-import org.xtext.gradle.protocol.GradleInstallDebugInfoRequest.SourceInstaller
-import org.xtext.gradle.tasks.XtextExtension
-import org.xtext.gradle.tasks.internal.XtendSourceDirectorySet
+import org.xtext.gradle.internal.protocol.GradleInstallDebugInfoRequest.SourceInstaller
 
 class XtendLanguageBasePlugin implements Plugin<Project> {
 

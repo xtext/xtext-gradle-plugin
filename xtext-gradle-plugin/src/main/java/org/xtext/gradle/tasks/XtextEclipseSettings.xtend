@@ -7,7 +7,7 @@ import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.OutputFiles
 import org.gradle.api.tasks.TaskAction
 import org.gradle.work.DisableCachingByDefault
-import org.xtext.gradle.tasks.internal.XtextEclipsePreferences
+import org.xtext.gradle.internal.XtextEclipsePreferences
 
 /**
  * Writes the Eclipse preferences of Xtext languages into the settings folder of the project.

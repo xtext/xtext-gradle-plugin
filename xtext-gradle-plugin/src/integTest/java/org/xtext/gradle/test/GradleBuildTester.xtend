@@ -14,7 +14,7 @@ import org.gradle.testkit.runner.TaskOutcome
 import org.gradle.util.GradleVersion
 import org.junit.rules.ExternalResource
 import org.junit.rules.TemporaryFolder
-import org.xtext.gradle.MinimumVersions
+import org.xtext.gradle.internal.MinimumVersions
 
 import static org.junit.Assert.*
 

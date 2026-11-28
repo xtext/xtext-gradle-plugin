@@ -1,5 +1,6 @@
 package org.xtext.gradle;
 
+import com.google.common.base.CaseFormat
 import java.io.File
 import java.util.LinkedHashSet
 import java.util.Set
@@ -14,18 +15,15 @@ import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.TaskProvider
 import org.gradle.api.tasks.compile.JavaCompile
 import org.gradle.plugins.ide.eclipse.model.EclipseModel
-import org.xtext.gradle.protocol.GradleInstallDebugInfoRequest.SourceInstaller
-import org.xtext.gradle.tasks.Language
+import org.xtext.gradle.internal.protocol.GradleInstallDebugInfoRequest.SourceInstaller
 import org.xtext.gradle.tasks.LanguageSettings
-import org.xtext.gradle.tasks.Outlet
 import org.xtext.gradle.tasks.OutletSettings
 import org.xtext.gradle.tasks.XtextEclipseSettings
-import org.xtext.gradle.tasks.XtextExtension
 import org.xtext.gradle.tasks.XtextGenerate
-import org.xtext.gradle.tasks.XtextSourceDirectorySet
-import org.xtext.gradle.tasks.internal.EclipsePreferenceMapper
-import org.xtext.gradle.tasks.internal.GeneratedFilesService
-import org.xtext.gradle.tasks.internal.InstallDebugInfo
+import org.xtext.gradle.internal.EclipsePreferenceMapper
+import org.xtext.gradle.internal.GeneratedFilesService
+import org.xtext.gradle.internal.InstallDebugInfo
+import org.xtext.gradle.internal.MinimumVersions
 
 class XtextBuilderPlugin implements Plugin<Project> {
 
@@ -140,6 +138,14 @@ class XtextBuilderPlugin implements Plugin<Project> {
 				]
 			]
 		]
+	}
+
+	private def getFolderFragment(Outlet outlet) {
+		if (outlet.name == Outlet.DEFAULT_OUTLET) {
+			""
+		} else {
+			CaseFormat.LOWER_UNDERSCORE.to(CaseFormat.UPPER_CAMEL, outlet.name)
+		}
 	}
 
 	private def integrateWithJavaPlugin() {

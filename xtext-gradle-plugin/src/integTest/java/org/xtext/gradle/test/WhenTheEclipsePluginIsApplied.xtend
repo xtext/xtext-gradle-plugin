@@ -2,7 +2,7 @@ package org.xtext.gradle.test
 
 import org.eclipse.core.internal.preferences.EclipsePreferences
 import org.junit.Test
-import org.xtext.gradle.tasks.internal.XtextEclipsePreferences
+import org.xtext.gradle.internal.XtextEclipsePreferences
 
 import static org.junit.Assert.*
 

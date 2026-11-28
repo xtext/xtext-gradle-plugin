@@ -2,7 +2,6 @@ package org.xtext.gradle
 
 import org.gradle.api.Project
 import org.gradle.api.Plugin
-import org.xtext.gradle.tasks.XtextExtension
 
 class XtextJavaLanguagePlugin implements Plugin<Project> {
 
