@@ -48,6 +48,10 @@ abstract class XtextGenerate extends DefaultTask {
 
 	IncrementalXtextBuilder builder
 
+	val projectName = project.name
+
+	val projectDir = project.projectDir
+
 	Collection<File> generatedFiles
 
 	@InputFiles
@@ -84,8 +88,8 @@ abstract class XtextGenerate extends DefaultTask {
 
 	private def createBuildRequest() {
 		new GradleBuildRequest => [
-			projectName = project.name
-			projectDir = project.projectDir
+			it.projectName = this.projectName
+			it.projectDir = this.projectDir
 			containerHandle = this.containerHandle
 			allFiles += allSources.files
 			allClasspathEntries += this.classpath.files
@@ -149,9 +153,7 @@ abstract class XtextGenerate extends DefaultTask {
 		}
 		initializeBuilder
 		if (generatedFiles.isNullOrEmpty) {
-			generatedFiles = getSourceSetOutputs.dirs.map [ dir |
-				project.fileTree(dir)
-			].flatten.toList
+			generatedFiles = sourceSetOutputs.dirs.asFileTree.files
 		}
 		val request = new GradleInstallDebugInfoRequest => [
 			generatedJavaFiles = generatedFiles.filter[name.endsWith(".java")].toSet
@@ -177,7 +179,7 @@ abstract class XtextGenerate extends DefaultTask {
 	}
 
 	private def getContainerHandle() {
-		project.projectDir + ':' + sources.name
+		projectDir + ':' + sources.name
 	}
 
 	@Classpath

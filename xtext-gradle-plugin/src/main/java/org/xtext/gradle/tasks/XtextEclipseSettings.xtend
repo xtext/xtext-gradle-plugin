@@ -1,6 +1,7 @@
 package org.xtext.gradle.tasks;
 
 import com.google.common.base.CharMatcher
+import java.io.File
 import java.util.Set
 import org.eclipse.xtend.lib.annotations.Accessors
 import org.gradle.api.DefaultTask
@@ -16,6 +17,8 @@ class XtextEclipseSettings extends DefaultTask {
 	@Accessors @Internal Set<XtextSourceDirectorySet> sourceSets
 	@Accessors @Internal Set<Language> languages
 
+	val projectDir = project.projectDir
+
 	new() {
 		outputs.upToDateWhen[false]
 	}
@@ -23,7 +26,7 @@ class XtextEclipseSettings extends DefaultTask {
 	@OutputFiles
 	def getOutputFiles() {
 		languages.map [ language |
-			val prefs = new XtextEclipsePreferences(project.projectDir, language.qualifiedName.get)
+			val prefs = new XtextEclipsePreferences(projectDir, language.qualifiedName.get)
 			prefs.location.toFile
 		]
 	}
@@ -31,7 +34,7 @@ class XtextEclipseSettings extends DefaultTask {
 	@TaskAction
 	def writeSettings() {
 		languages.forEach [ Language language |
-			val prefs = new XtextEclipsePreferences(project.projectDir, language.qualifiedName.get)
+			val prefs = new XtextEclipsePreferences(projectDir, language.qualifiedName.get)
 			prefs.load
 			prefs.makeProjectSpecific
 			prefs.addGeneratorPreferences(language)
@@ -68,8 +71,8 @@ class XtextEclipseSettings extends DefaultTask {
 		sourceSets.forEach [
 			srcDirs.forEach [ dir |
 				prefs.put(
-					outlet.getOutletKey("sourceFolder." + project.relativePath(dir).canonicalize + ".directory"),
-					project.relativePath(output.getDir(outlet)).canonicalize
+					outlet.getOutletKey("sourceFolder." + dir.projectRelativePath + ".directory"),
+					output.getDir(outlet).projectRelativePath
 				)
 			]
 		]
@@ -100,6 +103,10 @@ class XtextEclipseSettings extends DefaultTask {
 	}
 
 	private def String getOutletKey(Outlet output, String preferenceName) '''outlet.«output.name».«preferenceName»'''
+
+	private def getProjectRelativePath(File file) {
+		projectDir.toPath.relativize(file.toPath).toString.canonicalize
+	}
 
 	private def canonicalize(String path) {
 		CharMatcher.anyOf("/").trimTrailingFrom(path.replace('\\', '/'))
