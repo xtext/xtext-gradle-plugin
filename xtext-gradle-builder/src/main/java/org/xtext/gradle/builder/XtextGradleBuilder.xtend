@@ -12,7 +12,6 @@ import java.net.URLClassLoader
 import java.util.List
 import java.util.Set
 import java.util.concurrent.ConcurrentHashMap
-import org.eclipse.emf.common.notify.Notifier
 import org.eclipse.emf.common.util.URI
 import org.eclipse.xtext.ISetup
 import org.eclipse.xtext.build.BuildRequest
@@ -21,6 +20,7 @@ import org.eclipse.xtext.build.IndexState
 import org.eclipse.xtext.build.Source2GeneratedMapping
 import org.eclipse.xtext.generator.OutputConfiguration
 import org.eclipse.xtext.generator.OutputConfigurationAdapter
+import org.eclipse.xtext.java.resource.JavaConfig
 import org.eclipse.xtext.mwe.PathTraverser
 import org.eclipse.xtext.parser.IEncodingProvider
 import org.eclipse.xtext.preferences.MapBasedPreferenceValues
@@ -117,7 +117,6 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 						registry.getResourceServiceProvider(uri) !== null
 					]
 
-					afterValidate = [false] // workaround for indexOnly not working in Xtext 2.9.0
 					val indexChunk = new ResourceDescriptionsData(emptyList)
 					val fileMappings = new Source2GeneratedMapping
 					state = new IndexState(indexChunk, fileMappings)
@@ -261,16 +260,12 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 	}
 
 	private def attachJavaConfig(XtextResourceSet resourceSet, GradleBuildRequest gradleRequest) {
-		try {
-			val configClass = Class.forName("org.eclipse.xtext.java.resource.JavaConfig")
-			val javaConfig = configClass.getConstructor().newInstance
-			val javaVersion = JavaVersion.fromQualifier(gradleRequest.generatorConfigsByLanguage.values.head.javaSourceLevel.toString)
-			configClass.getMethod("attachToEmfObject", Notifier).invoke(javaConfig, resourceSet)
-			configClass.getMethod("setJavaSourceLevel", JavaVersion).invoke(javaConfig, javaVersion)
-			configClass.getMethod("setJavaTargetLevel", JavaVersion).invoke(javaConfig, javaVersion)
-		} catch(ClassNotFoundException ignore) {
-			// this only exists in Xtext 2.11 and upwards
-		}
+		val javaVersion = JavaVersion.fromQualifier(gradleRequest.generatorConfigsByLanguage.values.head.javaSourceLevel.toString)
+		new JavaConfig => [
+			javaSourceLevel = javaVersion
+			javaTargetLevel = javaVersion
+			attachToEmfObject(resourceSet)
+		]
 	}
 
 	override void installDebugInfo(GradleInstallDebugInfoRequest gradleRequest) {

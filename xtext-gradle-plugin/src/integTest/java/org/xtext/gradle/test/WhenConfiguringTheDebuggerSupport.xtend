@@ -1,6 +1,5 @@
 package org.xtext.gradle.test
 
-import org.junit.Assume
 import org.junit.Test
 import org.objectweb.asm.ClassReader
 import org.objectweb.asm.ClassVisitor
@@ -13,7 +12,6 @@ class WhenConfiguringTheDebuggerSupport extends AbstractIntegrationTest {
 
 	@Test
 	def void sourcesCanBeInstalledAsSmap() {
-		Assume.assumeFalse(xtextVersion == '2.11.0.beta2') //beta 2 deactivates the smap installer
 		testSourceInstallation(SourceInstaller.SMAP)[name, info|
 			assertEquals("HelloWorld.java", name)
 			assertTrue(info, info !== null && info.contains("SMAP"))
