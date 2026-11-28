@@ -1,11 +1,12 @@
 package org.xtext.gradle.tasks;
 
+import org.gradle.api.Action
 import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
 import org.gradle.api.JavaVersion
+import org.gradle.api.NamedDomainObjectContainer
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.FileTree
-import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Classpath
 import org.gradle.api.tasks.IgnoreEmptyDirectories
@@ -27,6 +28,9 @@ import org.xtext.gradle.internal.protocol.GradleOutputConfig
 import org.xtext.gradle.internal.GeneratedFilesService
 import org.xtext.gradle.internal.IncrementalXtextBuilderProvider
 
+/**
+ * Validates the files of Xtext languages and generates code from them.
+ */
 @DisableCachingByDefault(because = "Build cache support is not implemented")
 abstract class XtextGenerate extends DefaultTask {
 
@@ -34,26 +38,59 @@ abstract class XtextGenerate extends DefaultTask {
 
 	val projectDir = project.projectDir
 
+	new() {
+		options.incremental.convention(true)
+		options.encoding.convention("UTF-8")
+		languages.configureEach [ language |
+			language.qualifiedName.convention(language.setup.map[replace("StandaloneSetup", "")])
+			language.fileExtensions.convention(#{language.name})
+			language.suppressWarningsAnnotation.convention(true)
+			language.generatedAnnotationActive.convention(false)
+			language.dateIncludedInGeneratedAnnotation.convention(false)
+			language.outlets.configureEach[cleanAutomatically.convention(true)]
+		]
+	}
+
+	/**
+	 * The root directories of the sources. Xtext uses them to tell where a source file belongs.
+	 */
 	@Internal
 	abstract def ConfigurableFileCollection getSourceDirectories()
 
+	/**
+	 * The files of the languages and all other files that they can refer to, for example Java sources.
+	 */
 	@InputFiles
 	@Incremental
 	@PathSensitive(PathSensitivity.ABSOLUTE)
 	abstract def ConfigurableFileCollection getSources()
 
 	@Nested
-	abstract def ListProperty<LanguageSettings> getLanguages()
+	abstract def NamedDomainObjectContainer<LanguageSettings> getLanguages()
 
+	def void languages(Action<? super NamedDomainObjectContainer<LanguageSettings>> action) {
+		action.execute(languages)
+	}
+
+	/**
+	 * The libraries that the sources can refer to.
+	 */
 	@Classpath
 	@Incremental
 	abstract def ConfigurableFileCollection getClasspath()
 
+	/**
+	 * The libraries that contain Xtext and the languages.
+	 */
 	@Classpath
 	abstract def ConfigurableFileCollection getXtextClasspath()
 
 	@Nested
 	abstract def XtextBuilderOptions getOptions()
+
+	def void options(Action<? super XtextBuilderOptions> action) {
+		action.execute(options)
+	}
 
 	@Internal
 	abstract def Property<GeneratedFilesService> getGeneratedFilesService()
@@ -63,7 +100,7 @@ abstract class XtextGenerate extends DefaultTask {
 	@IgnoreEmptyDirectories
 	@PathSensitive(PathSensitivity.ABSOLUTE)
 	def FileTree getMainSources() {
-		val patterns = languages.get.filter[!outlets.empty].map[fileExtensions].flatten.map["**/*." + it].toSet
+		val patterns = languages.filter[!outlets.empty].map[fileExtensions.get].flatten.map["**/*." + it].toSet
 		sources.asFileTree.matching [
 			if (patterns.empty) {
 				exclude("**")
@@ -75,7 +112,7 @@ abstract class XtextGenerate extends DefaultTask {
 
 	@OutputDirectories
 	def getOutputDirectories() {
-		languages.get.map[outlets].flatten.filter[cleanAutomatically].map[directory].toSet
+		languages.map[outlets].flatten.filter[cleanAutomatically.get].map[directory].toList
 	}
 
 	@TaskAction
@@ -86,16 +123,16 @@ abstract class XtextGenerate extends DefaultTask {
 		val request = createBuildRequest
 		addIncrementalInputs(request, inputs)
 		val builder = IncrementalXtextBuilderProvider.getBuilder(
-			languages.get.map[setup].toSet,
+			languages.map[setup.get].toSet,
 			options.encoding.get,
 			xtextClasspath.files
 		)
 		val response = builder.build(request)
-		generatedFilesService.get.add(response.generatedFiles)
+		generatedFilesService.orNull?.add(response.generatedFiles)
 	}
 
 	private def createBuildRequest() {
-		val languagesByQualifiedName = languages.get.toMap[qualifiedName]
+		val languagesByQualifiedName = languages.toMap[qualifiedName.get]
 		new GradleBuildRequest => [
 			it.projectName = this.projectName
 			it.projectDir = this.projectDir
@@ -104,7 +141,7 @@ abstract class XtextGenerate extends DefaultTask {
 			allClasspathEntries += classpath.files
 			sourceFolders += sourceDirectories.files
 			generatorConfigsByLanguage += languagesByQualifiedName.mapValues[toGeneratorConfig]
-			preferencesByLanguage += languagesByQualifiedName.mapValues[preferences]
+			preferencesByLanguage += languagesByQualifiedName.mapValues[preferences.get]
 			it.logger = this.logger
 		]
 	}
@@ -115,16 +152,16 @@ abstract class XtextGenerate extends DefaultTask {
 
 	private def toGeneratorConfig(LanguageSettings language) {
 		new GradleGeneratorConfig => [
-			generateSyntheticSuppressWarnings = language.suppressWarningsAnnotation
-			generateGeneratedAnnotation = language.generatedAnnotationActive
-			includeDateInGeneratedAnnotation = language.dateIncludedInGeneratedAnnotation
-			generatedAnnotationComment = language.generatedAnnotationComment
-			javaSourceLevel = JavaVersion.toVersion(language.javaSourceLevel ?: JavaVersion.current.majorVersion)
+			generateSyntheticSuppressWarnings = language.suppressWarningsAnnotation.get
+			generateGeneratedAnnotation = language.generatedAnnotationActive.get
+			includeDateInGeneratedAnnotation = language.dateIncludedInGeneratedAnnotation.get
+			generatedAnnotationComment = language.generatedAnnotationComment.orNull
+			javaSourceLevel = JavaVersion.toVersion(language.javaSourceLevel.orNull ?: JavaVersion.current.majorVersion)
 			outputConfigs = language.outlets.map [ outlet |
 				new GradleOutputConfig => [
 					outletName = outlet.name
-					target = outlet.directory
-					cleanAutomatically = outlet.cleanAutomatically
+					target = outlet.directory.get.asFile
+					cleanAutomatically = outlet.cleanAutomatically.get
 				]
 			].toSet
 		]

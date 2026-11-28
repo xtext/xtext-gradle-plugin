@@ -1,43 +1,71 @@
 package org.xtext.gradle.tasks
 
-import java.io.File
-import java.util.List
-import java.util.Map
-import java.util.Set
-import org.eclipse.xtend.lib.annotations.Accessors
+import org.gradle.api.Action
 import org.gradle.api.Named
+import org.gradle.api.NamedDomainObjectContainer
+import org.gradle.api.provider.MapProperty
+import org.gradle.api.provider.Property
+import org.gradle.api.provider.SetProperty
 import org.gradle.api.tasks.Input
-import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.Nested
 import org.gradle.api.tasks.Optional
-import org.xtext.gradle.SourceInstaller
 
 /**
- * The configuration of a language for a single source set, as consumed by the tasks.
+ * The settings of one language for a generator task.
  */
-@Accessors
-class LanguageSettings implements Named {
-	@Input String name
-	@Input String qualifiedName
-	@Input String setup
-	@Input Set<String> fileExtensions
-	@Input boolean suppressWarningsAnnotation
-	@Input @Optional String javaSourceLevel
-	@Input boolean generatedAnnotationActive
-	@Input boolean dateIncludedInGeneratedAnnotation
-	@Input @Optional String generatedAnnotationComment
-	@Input SourceInstaller sourceInstaller
-	@Input boolean hideSyntheticVariables
-	@Input Map<String, String> preferences
-	@Nested List<OutletSettings> outlets
-}
+abstract class LanguageSettings implements Named {
 
-/**
- * An outlet of a language together with the directory it is generated into.
- */
-@Accessors
-class OutletSettings implements Named {
-	@Input String name
-	@Input boolean cleanAutomatically
-	@Internal File directory
+	@Input
+	override String getName()
+
+	/**
+	 * The name of the class that sets up the language, for example org.eclipse.xtend.core.XtendStandaloneSetup.
+	 */
+	@Input
+	abstract def Property<String> getSetup()
+
+	/**
+	 * The name that Xtext uses for the language. By default it is derived from the name of the setup class.
+	 */
+	@Input
+	abstract def Property<String> getQualifiedName()
+
+	/**
+	 * The extensions of the files that are written in the language. By default this is the name of the language.
+	 */
+	@Input
+	abstract def SetProperty<String> getFileExtensions()
+
+	@Input
+	abstract def Property<Boolean> getSuppressWarningsAnnotation()
+
+	@Input
+	@Optional
+	abstract def Property<String> getJavaSourceLevel()
+
+	@Input
+	abstract def Property<Boolean> getGeneratedAnnotationActive()
+
+	@Input
+	abstract def Property<Boolean> getDateIncludedInGeneratedAnnotation()
+
+	@Input
+	@Optional
+	abstract def Property<String> getGeneratedAnnotationComment()
+
+	/**
+	 * The preferences of the language, which include the severities of its validation issues.
+	 */
+	@Input
+	abstract def MapProperty<String, String> getPreferences()
+
+	/**
+	 * The outlets that the language generates into. Files of a language without outlets are only read.
+	 */
+	@Nested
+	abstract def NamedDomainObjectContainer<OutletSettings> getOutlets()
+
+	def void outlets(Action<? super NamedDomainObjectContainer<OutletSettings>> action) {
+		action.execute(outlets)
+	}
 }

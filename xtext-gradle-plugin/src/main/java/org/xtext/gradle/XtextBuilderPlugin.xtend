@@ -3,6 +3,7 @@ package org.xtext.gradle;
 import com.google.common.base.CaseFormat
 import java.io.File
 import java.util.LinkedHashSet
+import java.util.Map
 import java.util.Set
 import java.util.concurrent.Callable
 import org.gradle.api.GradleException
@@ -16,7 +17,6 @@ import org.gradle.api.tasks.TaskProvider
 import org.gradle.api.tasks.compile.JavaCompile
 import org.gradle.plugins.ide.eclipse.model.EclipseModel
 import org.xtext.gradle.tasks.LanguageSettings
-import org.xtext.gradle.tasks.OutletSettings
 import org.xtext.gradle.tasks.XtextEclipseSettings
 import org.xtext.gradle.tasks.XtextGenerate
 import org.xtext.gradle.internal.DefaultXtextSourceSetOutputs
@@ -24,6 +24,8 @@ import org.xtext.gradle.internal.EclipsePreferenceMapper
 import org.xtext.gradle.internal.GeneratedFilesService
 import org.xtext.gradle.internal.InstallDebugInfo
 import org.xtext.gradle.internal.MinimumVersions
+import org.xtext.gradle.internal.protocol.GradleInstallDebugInfoRequest
+import org.xtext.gradle.internal.protocol.GradleInstallDebugInfoRequest.GradleSourceInstallerConfig
 
 class XtextBuilderPlugin implements Plugin<Project> {
 
@@ -54,9 +56,10 @@ class XtextBuilderPlugin implements Plugin<Project> {
 				description = '''Generates the code of the Xtext languages for the «sourceSet.name» source set.'''
 				sourceDirectories.from([sourceSet.srcDirs] as Callable<Set<File>>)
 				sources.from([sourceSet.files] as Callable<FileTree>)
-				languages.set(project.provider[xtext.languages.map[toSettings(sourceSet)].toList])
-				options.incremental.convention(true)
-				options.encoding.convention("UTF-8")
+				val task = it
+				xtext.languages.all [ language |
+					task.languages.create(language.name).mirror(language, sourceSet)
+				]
 				it.generatedFilesService.set(generatedFilesService)
 				usesService(generatedFilesService)
 			]
@@ -65,29 +68,47 @@ class XtextBuilderPlugin implements Plugin<Project> {
 		]
 	}
 
-	private def toSettings(Language language, XtextSourceDirectorySet sourceSet) {
-		new LanguageSettings => [
-			name = language.name
-			qualifiedName = language.qualifiedName.get
-			setup = language.setup.get
-			fileExtensions = newLinkedHashSet(language.fileExtensions.get)
-			suppressWarningsAnnotation = language.generator.suppressWarningsAnnotation.get
-			javaSourceLevel = language.generator.javaSourceLevel.orNull
-			generatedAnnotationActive = language.generator.generatedAnnotation.active.get
-			dateIncludedInGeneratedAnnotation = language.generator.generatedAnnotation.includeDate.get
-			generatedAnnotationComment = language.generator.generatedAnnotation.comment.orNull
-			sourceInstaller = language.debugger.sourceInstaller.get
-			hideSyntheticVariables = language.debugger.hideSyntheticVariables.get
-			preferences = newLinkedHashMap
-			preferences.putAll(language.preferences.get)
-			language.validator.severities.get.forEach[code, severity|preferences.put(code, severity.toString)]
-			outlets = language.generator.outlets.map [ outlet |
-				new OutletSettings => [
-					name = outlet.name
-					cleanAutomatically = outlet.cleanAutomatically.get
-					directory = sourceSet.output.dir(outlet).get.asFile
+	/**
+	 * Makes the values that the build script set for a language the defaults of a generator task.
+	 */
+	private def void mirror(LanguageSettings settings, Language language, XtextSourceDirectorySet sourceSet) {
+		val generator = language.generator
+		settings.setup.convention(language.setup)
+		settings.qualifiedName.convention(language.qualifiedName)
+		settings.fileExtensions.convention(language.fileExtensions)
+		settings.suppressWarningsAnnotation.convention(generator.suppressWarningsAnnotation)
+		settings.javaSourceLevel.convention(generator.javaSourceLevel)
+		settings.generatedAnnotationActive.convention(generator.generatedAnnotation.active)
+		settings.dateIncludedInGeneratedAnnotation.convention(generator.generatedAnnotation.includeDate)
+		settings.generatedAnnotationComment.convention(generator.generatedAnnotation.comment)
+		settings.preferences.convention(language.preferences.zip(language.validator.severities) [ preferences, severities |
+			val merged = newLinkedHashMap
+			merged.putAll(preferences)
+			severities.forEach[code, severity|merged.put(code, severity.toString)]
+			merged
+		])
+		generator.outlets.all [ outlet |
+			settings.outlets.create(outlet.name) => [
+				cleanAutomatically.convention(outlet.cleanAutomatically)
+				directory.convention(sourceSet.output.dir(outlet))
+			]
+		]
+		generator.outlets.whenObjectRemoved [ outlet |
+			settings.outlets.remove(settings.outlets.getByName(outlet.name))
+		]
+	}
+
+	private def Provider<Map<String, GradleSourceInstallerConfig>> getSourceInstallersByFileExtension() {
+		project.provider [
+			val installers = <String, GradleSourceInstallerConfig>newLinkedHashMap
+			for (language : xtext.languages) {
+				val installer = new GradleSourceInstallerConfig => [
+					sourceInstaller = GradleInstallDebugInfoRequest.SourceInstaller.valueOf(language.debugger.sourceInstaller.get.name)
+					hideSyntheticVariables = language.debugger.hideSyntheticVariables.get
 				]
-			].toList
+				language.fileExtensions.get.forEach[installers.put(it, installer)]
+			}
+			installers
 		]
 	}
 
@@ -176,7 +197,9 @@ class XtextBuilderPlugin implements Plugin<Project> {
 						dependsOn(generatorTask)
 						usesService(generatedFilesService)
 						doLast(new InstallDebugInfo(
-							generatorTask.flatMap[languages],
+							sourceInstallersByFileExtension,
+							xtextSourceSet.output.dirs,
+							generatorTask.map[languages.map[setup.get].toSet],
 							generatorTask.flatMap[options.encoding],
 							project.files(generatorTask.map[xtextClasspath]),
 							project.files(generatorTask.map[mainSources]),
