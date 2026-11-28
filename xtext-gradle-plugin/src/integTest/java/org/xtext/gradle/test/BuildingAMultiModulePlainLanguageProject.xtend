@@ -68,6 +68,35 @@ class BuildingAMultiModulePlainLanguageProject extends AbstractIntegrationTest {
 	}
 
 	@Test
+	def void aLanguageFromAnotherProjectIsUsedAsAJar() {
+		val languageProject = createSubProject("language")
+		languageProject.buildFile = '''
+			apply plugin: 'java-library'
+
+			dependencies {
+				api 'org.eclipse.xtext:org.eclipse.xtend.core:«xtextVersion»'
+			}
+		'''
+		upStreamProject.buildFile << '''
+			dependencies {
+				xtextLanguages project('«languageProject.path»')
+			}
+
+			tasks.register('printXtextClasspath') {
+				def xtextClasspath = generateXtext.xtextClasspath
+				inputs.files(xtextClasspath)
+				doLast {
+					xtextClasspath.each { println "on the Xtext classpath: ${it.name}" }
+				}
+			}
+		'''
+
+		val result = build('''«upStreamProject.path»:printXtextClasspath''')
+
+		assertTrue(result.output.contains("on the Xtext classpath: language.jar"))
+	}
+
+	@Test
 	def void generatorOnlyRunsForLocalModels() {
 		upStreamProject.createFile("src/main/java/A.xtend", '''class A {}''')
 		downStreamProject.createFile("src/main/java/B.xtend", '''class B extends A {}''')

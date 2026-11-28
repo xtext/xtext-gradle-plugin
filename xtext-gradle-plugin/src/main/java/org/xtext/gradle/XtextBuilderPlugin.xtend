@@ -12,6 +12,11 @@ import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.artifacts.Configuration
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.attributes.Bundling
+import org.gradle.api.attributes.Category
+import org.gradle.api.attributes.LibraryElements
+import org.gradle.api.attributes.Usage
+import org.gradle.api.attributes.java.TargetJvmEnvironment
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.FileCollection
 import org.gradle.api.file.SourceDirectorySet
@@ -51,7 +56,11 @@ class XtextBuilderPlugin implements Plugin<Project> {
 		xtext.version.convention(project.provider[findXtextVersionInUse])
 		xtext.version.finalizeValueOnRead
 		builders = project.gradle.sharedServices.registerIfAbsent(XtextBuilders.NAME, XtextBuilders) []
-		xtextLanguages = project.configurations.create("xtextLanguages")
+		xtextLanguages = project.configurations.create("xtextLanguages") [
+			description = "The Xtext languages that generate code in this project."
+			canBeConsumed = false
+			canBeResolved = false
+		]
 		createGeneratorTasks
 		configureDefaults
 		integrateWithJavaPlugin
@@ -179,8 +188,11 @@ class XtextBuilderPlugin implements Plugin<Project> {
 	}
 
 	private def setupXtextClasspath(XtextSourceSet sourceSet, TaskProvider<XtextGenerate> generatorTask) {
-		val xtextTooling = project.configurations.create(sourceSet.toolingConfigurationName)
-		xtextTooling.extendsFrom(xtextLanguages)
+		val xtextTooling = project.configurations.create(sourceSet.toolingConfigurationName) [
+			description = '''Xtext and the languages that generate the code of the «sourceSet.name» source set.'''
+			extendsFrom(xtextLanguages)
+			resolveAsRuntimeClasspath
+		]
 		#[
 			'org.eclipse.xtext:org.eclipse.xtext',
 			'org.eclipse.xtext:org.eclipse.xtext.smap',
@@ -207,6 +219,18 @@ class XtextBuilderPlugin implements Plugin<Project> {
 		]
 	}
 
+	private def void resolveAsRuntimeClasspath(Configuration configuration) {
+		val objects = project.objects
+		configuration.canBeConsumed = false
+		configuration.attributes [
+			attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage, Usage.JAVA_RUNTIME))
+			attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category, Category.LIBRARY))
+			attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE, objects.named(LibraryElements, LibraryElements.JAR))
+			attribute(Bundling.BUNDLING_ATTRIBUTE, objects.named(Bundling, Bundling.EXTERNAL))
+			attribute(TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE, objects.named(TargetJvmEnvironment, TargetJvmEnvironment.STANDARD_JVM))
+		]
+	}
+
 	private def String getSupportedXtextVersion() {
 		val version = xtext.version.orNull
 		if (version !== null && !MinimumVersions.isSupportedXtextVersion(version)) {
@@ -222,6 +246,7 @@ class XtextBuilderPlugin implements Plugin<Project> {
 	private def String findXtextVersionInUse() {
 		val languages = project.configurations.detachedConfiguration
 		languages.dependencies.addAllLater(project.provider[xtextLanguages.allDependencies])
+		languages.resolveAsRuntimeClasspath
 		val classpaths = newArrayList(languages)
 		val java = project.extensions.findByType(JavaPluginExtension)
 		if (java !== null) {

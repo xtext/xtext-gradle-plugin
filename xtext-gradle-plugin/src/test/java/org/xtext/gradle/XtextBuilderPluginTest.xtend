@@ -21,10 +21,23 @@ class XtextBuilderPluginTest extends AbstractPluginTest {
 	}
 
 	@Test
-	def void xtextLanguagesConfigurationIsAdded() {
+	def void languagesAreDeclaredInAConfigurationThatCannotBeResolvedOrConsumed() {
 		project.apply(pluginClass)
 
-		assertNotNull(project.configurations.getByName('xtextLanguages'))
+		val languages = project.configurations.getByName('xtextLanguages')
+		assertFalse(languages.canBeResolved)
+		assertFalse(languages.canBeConsumed)
+	}
+
+	@Test
+	def void theToolingOfASourceSetCanOnlyBeResolved() {
+		project.apply(pluginClass)
+		val sourceSet = project.extensions.getByType(XtextExtension).sourceSets.create('main')
+
+		val tooling = project.configurations.getByName(sourceSet.toolingConfigurationName)
+		assertTrue(tooling.canBeResolved)
+		assertFalse(tooling.canBeConsumed)
+		assertTrue(tooling.extendsFrom.contains(project.configurations.getByName('xtextLanguages')))
 	}
 
 	@Test
