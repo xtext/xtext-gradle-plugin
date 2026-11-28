@@ -13,7 +13,6 @@ import org.gradle.api.file.FileTree
 import org.gradle.api.plugins.JavaBasePlugin
 import org.gradle.api.plugins.JavaPluginExtension
 import org.gradle.api.provider.Provider
-import org.gradle.api.tasks.Delete
 import org.gradle.api.tasks.TaskProvider
 import org.gradle.api.tasks.compile.JavaCompile
 import org.gradle.plugins.ide.eclipse.EclipsePlugin
@@ -65,13 +64,6 @@ class XtextBuilderPlugin implements Plugin<Project> {
 				usesService(generatedFilesService)
 			]
 			setupXtextClasspath(sourceSet, generatorTask)
-			project.tasks.register('clean' + sourceSet.generatorTaskName.toFirstUpper, Delete) [
-				delete([
-					xtext.languages.map[generator.outlets].flatten.filter[cleanAutomatically.get].map [
-						sourceSet.output.getDir(it)
-					].toSet
-				] as Callable<Set<File>>)
-			]
 		]
 	}
 
