@@ -237,15 +237,15 @@ class BuildingASimpleXtendProject extends AbstractXtendIntegrationTest {
 
 	@Test
 	def void theOutputIsCleanedWhenTheLastXtendFileIsRemoved() {
-		val staleFile = file('build/xtend/main/com/example/Foo.java')
-		staleFile.content = '''
-			package com.example;
-			public class Foo {}
-		'''
+		val source = createHelloWorld
+		val generatedFile = file('build/xtend/main/HelloWorld.java')
+		build('build')
+		generatedFile.shouldExist
 
-		build('cleanGenerateXtext')
+		source.delete
+		build('build')
 
-		staleFile.shouldNotExist
+		generatedFile.shouldNotExist
 	}
 
 	@Test
