@@ -133,7 +133,7 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 	}
 
 	private def HashCode hash(File file) {
-		val hasher = Hashing.md5.newHasher
+		val hasher = Hashing.sha256.newHasher
 		hash(file, hasher)
 		hasher.hash
 	}
