@@ -1,8 +1,10 @@
 package org.xtext.gradle
 
-import java.io.File
 import org.eclipse.xtend.lib.annotations.Delegate
 import org.eclipse.xtend.lib.annotations.FinalFieldsConstructor
+import org.gradle.api.file.Directory
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.provider.Provider
 
 @FinalFieldsConstructor
 class XtendSourceDirectorySet implements XtextSourceDirectorySet {
@@ -11,11 +13,19 @@ class XtendSourceDirectorySet implements XtextSourceDirectorySet {
 
 	val Outlet xtendGen
 
-	def void setOutputDir(Object path) {
-		delegate.output.dir(xtendGen, path)
+	/**
+	 * The directory that the Java code of the Xtend files of this source set is generated into. Tasks that read the
+	 * generated code use {@link #getGeneratedSources()} instead.
+	 */
+	def DirectoryProperty getOutputDir() {
+		delegate.output.dir(xtendGen)
 	}
 
-	def File getOutputDir() {
-		delegate.output.getDir(xtendGen)
+	/**
+	 * The directory that the Java code of the Xtend files of this source set is generated into, for tasks that read the
+	 * generated code. It carries the task that generates the code, so that such tasks run after it.
+	 */
+	def Provider<Directory> getGeneratedSources() {
+		delegate.output.generatedSources(xtendGen)
 	}
 }

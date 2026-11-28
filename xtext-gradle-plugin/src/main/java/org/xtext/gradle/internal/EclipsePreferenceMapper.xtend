@@ -61,7 +61,7 @@ class EclipsePreferenceMapper {
 			sourceSet.srcDirs.forEach [ dir |
 				prefs.put(
 					outlet.getKey("sourceFolder." + dir.projectRelativePath + ".directory"),
-					sourceSet.output.getDir(outlet).projectRelativePath
+					sourceSet.output.dir(outlet).get.asFile.projectRelativePath
 				)
 			]
 		]

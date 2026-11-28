@@ -192,7 +192,7 @@ class BuildingASimpleXtendProject extends AbstractXtendIntegrationTest {
 	@Test
 	def void theOutputFolderCanBeConfigured() {
 		buildFile << '''
-			sourceSets.main.xtend.outputDir = "build/xtend-gen"
+			sourceSets.main.xtend.outputDir = file("build/xtend-gen")
 		'''
 		file('src/main/java/com/example/HelloWorld.xtend').content = '''
 			package com.example
@@ -286,6 +286,54 @@ class BuildingASimpleXtendProject extends AbstractXtendIntegrationTest {
 		'''
 
 		build("generateXtext")
+	}
+
+	@Test
+	def void aTaskThatReadsTheOutputOfASourceSetRunsTheGeneratorFirst() {
+		createHelloWorld
+		buildFile << '''
+			tasks.register('listGeneratedFiles') {
+				def generatedFiles = xtext.sourceSets.main.output.dirs.asFileTree
+				inputs.files(generatedFiles)
+				doLast {
+					generatedFiles.each { println "generated: ${it.name}" }
+				}
+			}
+		'''
+
+		val result = build('listGeneratedFiles')
+
+		assertTrue(result.output.contains('generated: HelloWorld.java'))
+	}
+
+	@Test
+	def void aTaskThatReadsTheGeneratedSourcesOfAnOutletRunsTheGeneratorFirst() {
+		createHelloWorld
+		buildFile << '''
+			tasks.register('copyGeneratedSources', Copy) {
+				from xtext.sourceSets.main.output.generatedSources(xtext.languages.xtend.generator.outlet)
+				into layout.buildDirectory.dir('copy')
+			}
+		'''
+
+		build('copyGeneratedSources')
+
+		file('build/copy/HelloWorld.java').shouldExist
+	}
+
+	@Test
+	def void aTaskThatReadsTheGeneratedSourcesOfXtendRunsTheGeneratorFirst() {
+		createHelloWorld
+		buildFile << '''
+			tasks.register('copyGeneratedSources', Copy) {
+				from sourceSets.main.xtend.generatedSources
+				into layout.buildDirectory.dir('copy')
+			}
+		'''
+
+		build('copyGeneratedSources')
+
+		file('build/copy/HelloWorld.java').shouldExist
 	}
 
 	@Test

@@ -19,6 +19,7 @@ import org.xtext.gradle.tasks.LanguageSettings
 import org.xtext.gradle.tasks.OutletSettings
 import org.xtext.gradle.tasks.XtextEclipseSettings
 import org.xtext.gradle.tasks.XtextGenerate
+import org.xtext.gradle.internal.DefaultXtextSourceSetOutputs
 import org.xtext.gradle.internal.EclipsePreferenceMapper
 import org.xtext.gradle.internal.GeneratedFilesService
 import org.xtext.gradle.internal.InstallDebugInfo
@@ -59,6 +60,7 @@ class XtextBuilderPlugin implements Plugin<Project> {
 				it.generatedFilesService.set(generatedFilesService)
 				usesService(generatedFilesService)
 			]
+			(sourceSet.output as DefaultXtextSourceSetOutputs).builtBy(generatorTask)
 			setupXtextClasspath(sourceSet, generatorTask)
 		]
 	}
@@ -83,7 +85,7 @@ class XtextBuilderPlugin implements Plugin<Project> {
 				new OutletSettings => [
 					name = outlet.name
 					cleanAutomatically = outlet.cleanAutomatically.get
-					directory = sourceSet.output.getDir(outlet)
+					directory = sourceSet.output.dir(outlet).get.asFile
 				]
 			].toList
 		]
@@ -132,8 +134,8 @@ class XtextBuilderPlugin implements Plugin<Project> {
 				outlet.producesJava.convention(false)
 				outlet.cleanAutomatically.convention(true)
 				xtext.sourceSets.all [ sourceSet |
-					val output = sourceSet.output
-					output.dir(outlet, project.layout.buildDirectory.dir('''«language.name»«outlet.folderFragment»/«sourceSet.name»'''))
+					sourceSet.output.dir(outlet).convention(
+						project.layout.buildDirectory.dir('''«language.name»«outlet.folderFragment»/«sourceSet.name»'''))
 				]
 			]
 		]
@@ -168,7 +170,7 @@ class XtextBuilderPlugin implements Plugin<Project> {
 					] as Callable<Set<File>>)
 					javaSourceSet.java.srcDirs([
 						val javaProducingOutlets = xtext.languages.map[generator.outlets].flatten.filter[producesJava.get]
-						project.files(javaProducingOutlets.map[xtextSourceSet.output.getDir(it)]).builtBy(generatorTask)
+						project.files(javaProducingOutlets.map[xtextSourceSet.output.dir(it)]).builtBy(generatorTask)
 					] as Callable<Iterable<File>>)
 					javaCompile.configure [
 						dependsOn(generatorTask)
