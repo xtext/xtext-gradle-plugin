@@ -30,7 +30,6 @@ import org.eclipse.xtext.resource.XtextResourceSet
 import org.eclipse.xtext.resource.impl.ChunkedResourceDescriptions
 import org.eclipse.xtext.resource.impl.ProjectDescription
 import org.eclipse.xtext.resource.impl.ResourceDescriptionsData
-import org.eclipse.xtext.util.JavaVersion
 import org.eclipse.xtext.workspace.ProjectConfigAdapter
 import org.eclipse.xtext.xbase.compiler.GeneratorConfig
 import org.eclipse.xtext.xbase.compiler.GeneratorConfigProvider
@@ -228,7 +227,7 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 						generateGeneratedAnnotation = gradleConfig.isGenerateGeneratedAnnotation
 						includeDateInGeneratedAnnotation = gradleConfig.isIncludeDateInGeneratedAnnotation
 						generatedAnnotationComment = gradleConfig.generatedAnnotationComment
-						javaSourceVersion = JavaVersion.fromQualifier(gradleConfig.javaSourceLevel.toString)
+						javaSourceVersion = XtextJavaVersions.closestTo(gradleConfig.javaSourceLevel)
 					]
 				]
 			)
@@ -260,7 +259,7 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 	}
 
 	private def attachJavaConfig(XtextResourceSet resourceSet, GradleBuildRequest gradleRequest) {
-		val javaVersion = JavaVersion.fromQualifier(gradleRequest.generatorConfigsByLanguage.values.head.javaSourceLevel.toString)
+		val javaVersion = XtextJavaVersions.closestTo(gradleRequest.generatorConfigsByLanguage.values.head.javaSourceLevel)
 		new JavaConfig => [
 			javaSourceLevel = javaVersion
 			javaTargetLevel = javaVersion
