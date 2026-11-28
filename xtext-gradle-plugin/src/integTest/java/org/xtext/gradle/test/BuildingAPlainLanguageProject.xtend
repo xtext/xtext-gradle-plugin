@@ -171,7 +171,7 @@ class BuildingAPlainLanguageProject extends AbstractIntegrationTest {
 	@Test
 	def void canOverrideFileExtensions() {
 		buildFile << '''xtext.languages.xtend.fileExtensions = []'''
-		file('src/main/java/HelloWorld.xtend').content = '''class HelloWorld {}'''
+		file('src/main/xtend/HelloWorld.xtend').content = '''class HelloWorld {}'''
 		build('generateXtext').xtextTask.shouldBe(TaskOutcome.NO_SOURCE)
 	}
 }

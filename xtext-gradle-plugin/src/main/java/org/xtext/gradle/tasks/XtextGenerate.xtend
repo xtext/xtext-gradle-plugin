@@ -70,8 +70,14 @@ abstract class XtextGenerate extends DefaultTask {
 	@IgnoreEmptyDirectories
 	@PathSensitive(PathSensitivity.ABSOLUTE)
 	def getMainSources() {
-		val extensions = languages.filter[!generator.outlets.empty].map[fileExtensions.get].flatten.map["**/*." + it]
-		sources.files.matching[include(extensions)]
+		val patterns = languages.filter[!generator.outlets.empty].map[fileExtensions.get].flatten.map["**/*." + it].toSet
+		sources.files.matching [
+			if (patterns.empty) {
+				exclude("**")
+			} else {
+				include(patterns)
+			}
+		]
 	}
 
 	@OutputDirectories
