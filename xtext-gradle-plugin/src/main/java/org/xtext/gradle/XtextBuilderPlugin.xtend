@@ -30,12 +30,14 @@ import org.xtext.gradle.internal.EclipsePreferenceMapper
 import org.xtext.gradle.internal.DebugInfoSettings
 import org.xtext.gradle.internal.InstallDebugInfo
 import org.xtext.gradle.internal.MinimumVersions
+import org.xtext.gradle.internal.XtextBuilders
 
 class XtextBuilderPlugin implements Plugin<Project> {
 
 	Project project
 	XtextExtension xtext
 	Configuration xtextLanguages
+	Provider<XtextBuilders> builders
 
 	override void apply(Project project) {
 		this.project = project
@@ -44,6 +46,7 @@ class XtextBuilderPlugin implements Plugin<Project> {
 		project.pluginManager.apply("jvm-ecosystem")
 
 		xtext = project.extensions.create("xtext", XtextExtension);
+		builders = project.gradle.sharedServices.registerIfAbsent(XtextBuilders.NAME, XtextBuilders) []
 		xtextLanguages = project.configurations.create("xtextLanguages")
 		createGeneratorTasks
 		configureDefaults
@@ -136,8 +139,10 @@ class XtextBuilderPlugin implements Plugin<Project> {
 			generatorTask.map[it.languages.map[setup.get].toSet],
 			generatorTask.flatMap[options.encoding],
 			project.files(generatorTask.map[xtextClasspath]),
-			project.files(generatorTask.map[mainSources])
+			project.files(generatorTask.map[mainSources]),
+			builders
 		))
+		javaCompile.usesService(builders)
 	}
 
 	private def Provider<List<DebugInfoSettings>> debugInfoSettings(XtextSourceSet sourceSet) {

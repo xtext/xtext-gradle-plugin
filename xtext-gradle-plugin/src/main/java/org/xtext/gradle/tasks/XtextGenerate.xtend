@@ -17,6 +17,7 @@ import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.OutputDirectories
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
+import org.gradle.api.services.ServiceReference
 import org.gradle.api.tasks.SkipWhenEmpty
 import org.gradle.api.tasks.TaskAction
 import org.gradle.work.ChangeType
@@ -27,7 +28,7 @@ import org.gradle.work.InputChanges
 import org.xtext.gradle.internal.protocol.GradleBuildRequest
 import org.xtext.gradle.internal.protocol.GradleGeneratorConfig
 import org.xtext.gradle.internal.protocol.GradleOutputConfig
-import org.xtext.gradle.internal.IncrementalXtextBuilderProvider
+import org.xtext.gradle.internal.XtextBuilders
 
 /**
  * Validates the files of Xtext languages and generates code from them.
@@ -118,6 +119,9 @@ abstract class XtextGenerate extends DefaultTask {
 		]
 	}
 
+	@ServiceReference(XtextBuilders.NAME)
+	abstract def Property<XtextBuilders> getBuilders()
+
 	@OutputDirectories
 	def getOutputDirectories() {
 		languages.map[outlets].flatten.filter[cleanAutomatically.get].map[directory].toList
@@ -130,12 +134,9 @@ abstract class XtextGenerate extends DefaultTask {
 		}
 		val request = createBuildRequest
 		addIncrementalInputs(request, inputs)
-		val builder = IncrementalXtextBuilderProvider.getBuilder(
-			languages.map[setup.get].toSet,
-			options.encoding.get,
-			xtextClasspath.files
-		)
-		builder.build(request)
+		builders.get.withBuilder(languages.map[setup.get].toSet, options.encoding.get, xtextClasspath.files) [
+			build(request)
+		]
 	}
 
 	private def createBuildRequest() {

@@ -38,6 +38,7 @@ class InstallDebugInfo implements Action<Task> {
 	val Provider<String> encoding
 	val FileCollection xtextClasspath
 	val FileCollection mainSources
+	val Provider<XtextBuilders> builders
 
 	override execute(Task compile) {
 		val languages = languages.get
@@ -67,12 +68,9 @@ class InstallDebugInfo implements Action<Task> {
 				language.fileExtensions.forEach[fileExtension|sourceInstallerByFileExtension.put(fileExtension, installer)]
 			}
 		]
-		val builder = IncrementalXtextBuilderProvider.getBuilder(
-			languageSetups.get,
-			encoding.get,
-			xtextClasspath.files
-		)
-		builder.installDebugInfo(request)
+		builders.get.withBuilder(languageSetups.get, encoding.get, xtextClasspath.files) [
+			installDebugInfo(request)
+		]
 	}
 
 	private def Iterable<File> classFilesWrittenSince(File classesDirectory, long time) {
