@@ -55,6 +55,8 @@ class XtextBuilderPlugin implements Plugin<Project> {
 	private def createGeneratorTasks() {
 		xtext.sourceSets.all [ sourceSet |
 			val generatorTask = project.tasks.register(sourceSet.generatorTaskName, XtextGenerate) [
+				group = "build"
+				description = '''Generates the code of the Xtext languages for the «sourceSet.name» source set.'''
 				sourceDirectories.from([sourceSet.srcDirs] as Callable<Set<File>>)
 				sources.from([sourceSet.files] as Callable<FileTree>)
 				languages.set(project.provider[xtext.languages.map[toSettings(sourceSet)].toList])
@@ -189,6 +191,8 @@ class XtextBuilderPlugin implements Plugin<Project> {
 	private def integrateWithEclipsePlugin() {
 		project.plugins.withType(EclipsePlugin) [
 			val settingsTask = project.tasks.register("xtextEclipseSettings", XtextEclipseSettings) [
+				group = "ide"
+				description = "Writes the Eclipse settings of the Xtext languages."
 				preferences.set(project.provider[new EclipsePreferenceMapper(project.projectDir, xtext).preferencesByLanguage])
 			]
 
