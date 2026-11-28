@@ -15,6 +15,7 @@ import org.eclipse.xtext.generator.trace.TraceFileNameProvider
 import org.eclipse.xtext.generator.trace.TraceRegionSerializer
 import org.eclipse.xtext.generator.trace.TraceAsSmapInstaller
 import org.slf4j.LoggerFactory
+import org.xtext.gradle.internal.builder.InstallDebugInfoRequest.SourceInstaller
 import org.xtext.gradle.internal.builder.InstallDebugInfoRequest.SourceInstallerConfig
 
 //TODO move to Xtext
@@ -74,19 +75,15 @@ class DebugInfoInstaller {
 	def private createTraceToBytecodeInstaller(InstallDebugInfoRequest request, SourceRelativeURI sourceFile) {
 		var SourceInstallerConfig debugInfoConfig = request.sourceInstallerByFileExtension.get(sourceFile.URI.fileExtension)
 
-		switch (debugInfoConfig.sourceInstaller) {
-			case PRIMARY: {
-				val installer = traceAsPrimarySourceInstallerProvider.get
-				installer.setHideSyntheticVariables(debugInfoConfig.isHideSyntheticVariables)
-				return installer
-			}
-			case SMAP: {
-				return traceAsSmapInstaller.get
-			}
-			default: {
-				return null
-			}
+		if (debugInfoConfig === null) {
+			return null
 		}
+		if (debugInfoConfig.sourceInstaller == SourceInstaller.PRIMARY) {
+			val installer = traceAsPrimarySourceInstallerProvider.get
+			installer.setHideSyntheticVariables(debugInfoConfig.isHideSyntheticVariables)
+			return installer
+		}
+		return traceAsSmapInstaller.get
 	}
 
 	def private AbstractTraceRegion readTraceFile(File traceFile) throws IOException {

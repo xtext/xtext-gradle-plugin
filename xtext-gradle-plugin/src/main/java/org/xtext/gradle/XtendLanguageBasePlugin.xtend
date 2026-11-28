@@ -5,7 +5,6 @@ import org.gradle.api.Project
 import org.gradle.api.plugins.ExtensionAware
 import org.gradle.api.plugins.JavaBasePlugin
 import org.gradle.api.plugins.JavaPluginExtension
-import org.xtext.gradle.internal.protocol.GradleInstallDebugInfoRequest.SourceInstaller
 
 class XtendLanguageBasePlugin implements Plugin<Project> {
 
@@ -20,7 +19,6 @@ class XtendLanguageBasePlugin implements Plugin<Project> {
 		val xtend = xtext.languages.maybeCreate("xtend") => [
 			setup.convention("org.eclipse.xtend.core.XtendStandaloneSetup")
 			generator.outlet.producesJava.convention(true)
-			debugger.sourceInstaller.convention(SourceInstaller.SMAP.name)
 		]
 		project.extensions.add("xtend", xtend)
 		val java = project.extensions.getByType(JavaPluginExtension)

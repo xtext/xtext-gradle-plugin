@@ -10,6 +10,7 @@ import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.Nested
 import org.gradle.api.tasks.Optional
+import org.xtext.gradle.SourceInstaller
 
 /**
  * The configuration of a language for a single source set, as consumed by the tasks.
@@ -25,7 +26,7 @@ class LanguageSettings implements Named {
 	@Input boolean generatedAnnotationActive
 	@Input boolean dateIncludedInGeneratedAnnotation
 	@Input @Optional String generatedAnnotationComment
-	@Input String sourceInstaller
+	@Input SourceInstaller sourceInstaller
 	@Input boolean hideSyntheticVariables
 	@Input Map<String, String> preferences
 	@Nested List<OutletSettings> outlets

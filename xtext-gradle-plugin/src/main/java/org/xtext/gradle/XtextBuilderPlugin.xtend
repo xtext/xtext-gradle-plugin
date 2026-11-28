@@ -15,7 +15,6 @@ import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.TaskProvider
 import org.gradle.api.tasks.compile.JavaCompile
 import org.gradle.plugins.ide.eclipse.model.EclipseModel
-import org.xtext.gradle.internal.protocol.GradleInstallDebugInfoRequest.SourceInstaller
 import org.xtext.gradle.tasks.LanguageSettings
 import org.xtext.gradle.tasks.OutletSettings
 import org.xtext.gradle.tasks.XtextEclipseSettings
@@ -127,7 +126,7 @@ class XtextBuilderPlugin implements Plugin<Project> {
 			language.generator.suppressWarningsAnnotation.convention(true)
 			language.generator.generatedAnnotation.active.convention(false)
 			language.generator.generatedAnnotation.includeDate.convention(false)
-			language.debugger.sourceInstaller.convention(SourceInstaller.NONE.name)
+			language.debugger.sourceInstaller.convention(SourceInstaller.SMAP)
 			language.debugger.hideSyntheticVariables.convention(true)
 			language.generator.outlets.all [ outlet |
 				outlet.producesJava.convention(false)

@@ -11,7 +11,6 @@ import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.compile.AbstractCompile
 import org.xtext.gradle.internal.protocol.GradleInstallDebugInfoRequest
 import org.xtext.gradle.internal.protocol.GradleInstallDebugInfoRequest.GradleSourceInstallerConfig
-import org.xtext.gradle.internal.protocol.GradleInstallDebugInfoRequest.SourceInstaller
 import org.xtext.gradle.tasks.LanguageSettings
 
 /**
@@ -37,7 +36,7 @@ class InstallDebugInfo implements Action<Task> {
 			sourceInstallerByFileExtension = newLinkedHashMap
 			for (language : languages) {
 				val installerConfig = new GradleSourceInstallerConfig => [
-					sourceInstaller = SourceInstaller.valueOf(language.sourceInstaller)
+					sourceInstaller = GradleInstallDebugInfoRequest.SourceInstaller.valueOf(language.sourceInstaller.name)
 					hideSyntheticVariables = language.hideSyntheticVariables
 				]
 				for (fileExtension : language.fileExtensions) {

@@ -58,8 +58,7 @@ public class GradleInstallDebugInfoRequest {
 
 	public static enum SourceInstaller {
 		PRIMARY,
-		SMAP,
-		NONE
+		SMAP
 	}
 
 }

@@ -125,7 +125,7 @@ abstract class GeneratedAnnotationOptions {
 }
 
 abstract class DebuggerConfig {
-	abstract def Property<String> getSourceInstaller()
+	abstract def Property<SourceInstaller> getSourceInstaller()
 	abstract def Property<Boolean> getHideSyntheticVariables()
 }
 

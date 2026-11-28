@@ -37,7 +37,7 @@ class WhenPluginsAreAppliedInADifferentOrder extends AbstractIntegrationTest {
 
 			xtext.languages {
 				xtend {
-					debugger.sourceInstaller = 'PRIMARY'
+					debugger.sourceInstaller = org.xtext.gradle.SourceInstaller.PRIMARY
 				}
 			}
 

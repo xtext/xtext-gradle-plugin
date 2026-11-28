@@ -4,7 +4,7 @@ import org.junit.Test
 import org.objectweb.asm.ClassReader
 import org.objectweb.asm.ClassVisitor
 import org.objectweb.asm.Opcodes
-import org.xtext.gradle.internal.protocol.GradleInstallDebugInfoRequest.SourceInstaller
+import org.xtext.gradle.SourceInstaller
 
 import static org.junit.Assert.*
 
@@ -26,10 +26,10 @@ class WhenConfiguringTheDebuggerSupport extends AbstractIntegrationTest {
 		]
 	}
 	@Test
-	def void sourcesInstallationCanBeSkipped() {
-		testSourceInstallation(SourceInstaller.NONE)[name, info|
+	def void sourcesAreInstalledAsSmapByDefault() {
+		testSourceInstallation(null)[name, info|
 			assertEquals("HelloWorld.java", name)
-			assertNull(info)
+			assertTrue(info, info !== null && info.contains("SMAP"))
 		]
 	}
 
@@ -53,9 +53,11 @@ class WhenConfiguringTheDebuggerSupport extends AbstractIntegrationTest {
 								producesJava = true
 							}
 						}
+						«IF sourceInstaller !== null»
 						debugger {
-							sourceInstaller = '«sourceInstaller.name»'
+							sourceInstaller = org.xtext.gradle.SourceInstaller.«sourceInstaller.name»
 						}
+						«ENDIF»
 					}
 				}
 			}

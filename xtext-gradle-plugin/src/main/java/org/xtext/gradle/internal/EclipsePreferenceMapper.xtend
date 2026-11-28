@@ -5,9 +5,9 @@ import java.io.File
 import java.util.Map
 import org.eclipse.xtend.lib.annotations.FinalFieldsConstructor
 import org.gradle.api.JavaVersion
-import org.xtext.gradle.internal.protocol.GradleInstallDebugInfoRequest.SourceInstaller
 import org.xtext.gradle.Language
 import org.xtext.gradle.Outlet
+import org.xtext.gradle.SourceInstaller
 import org.xtext.gradle.XtextExtension
 
 /**
@@ -71,7 +71,7 @@ class EclipsePreferenceMapper {
 		)
 		prefs.put(
 			outlet.getKey("installDslAsPrimarySource"),
-			(language.debugger.sourceInstaller.get == SourceInstaller.PRIMARY.name).toString
+			(language.debugger.sourceInstaller.get == SourceInstaller.PRIMARY).toString
 		)
 		prefs.put(outlet.getKey("userOutputPerSourceFolder"), "true")
 		prefs

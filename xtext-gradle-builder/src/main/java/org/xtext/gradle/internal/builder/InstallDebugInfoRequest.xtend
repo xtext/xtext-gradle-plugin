@@ -22,7 +22,6 @@ class InstallDebugInfoRequest {
 
 	static enum SourceInstaller {
 		PRIMARY,
-		SMAP,
-		NONE
+		SMAP
 	}
 }
