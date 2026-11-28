@@ -74,8 +74,17 @@ dependencies {
 
 javadoc.dependsOn generateXtext
 
+def minimumVersions = tasks.register('minimumVersions', WriteProperties) {
+	destinationFile = layout.buildDirectory.file('minimum-versions.properties')
+	property 'gradle', minimumGradleVersion
+	property 'xtext', minimumXtextVersion
+}
+
 processResources {
 	inputs.files(configurations.protocol)
+	from(minimumVersions) {
+		into 'org/xtext/gradle'
+	}
 	from(configurations.builder) {
 		rename {
 			"xtext-gradle-builder.jar"

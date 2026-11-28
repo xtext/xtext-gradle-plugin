@@ -6,6 +6,7 @@ import org.gradle.testkit.runner.BuildResult
 import org.gradle.testkit.runner.BuildTask
 import org.junit.Before
 import org.junit.Rule
+import org.xtext.gradle.MinimumVersions
 import org.xtext.gradle.test.GradleBuildTester.ProjectUnderTest
 
 abstract class AbstractIntegrationTest {
@@ -13,7 +14,7 @@ abstract class AbstractIntegrationTest {
 	@Rule public extension GradleBuildTester tester = new GradleBuildTester
 	protected extension ProjectUnderTest rootProject
 
-	final static ComparableVersion XTEXT_VERSION = new ComparableVersion(System.getProperty("xtext.version", "2.40.0"))
+	final static ComparableVersion XTEXT_VERSION = new ComparableVersion(System.getProperty("xtext.version", MinimumVersions.XTEXT))
 
 	@Before
 	def void setup() {
