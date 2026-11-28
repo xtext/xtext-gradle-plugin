@@ -32,6 +32,20 @@ gradlePlugin {
 			implementationClass = "org.xtext.gradle.XtendLanguagePlugin"
 			tags = ['Xtext', 'Xtend', 'DSL']
 		}
+		xtendBase {
+			id = "org.xtext.xtend-base"
+			displayName = "Xtend Base Gradle Plugin"
+			description = "A Gradle plugin that adds the Xtend language to the source sets of a project without creating any"
+			implementationClass = "org.xtext.gradle.XtendLanguageBasePlugin"
+			tags = ['Xtext', 'Xtend', 'DSL']
+		}
+		javaLanguage {
+			id = "org.xtext.java"
+			displayName = "Xtext Java Language Gradle Plugin"
+			description = "A Gradle plugin that lets Xtext languages refer to the Java sources of a project"
+			implementationClass = "org.xtext.gradle.XtextJavaLanguagePlugin"
+			tags = ['Xtext', 'Java', 'DSL']
+		}
 	}
 	testSourceSets sourceSets.integTest
 }

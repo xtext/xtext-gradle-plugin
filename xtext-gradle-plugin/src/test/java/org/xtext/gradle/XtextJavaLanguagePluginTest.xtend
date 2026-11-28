@@ -10,6 +10,10 @@ class XtextJavaLanguagePluginTest extends AbstractPluginTest {
 		XtextJavaLanguagePlugin
 	}
 
+	override getPluginId() {
+		'org.xtext.java'
+	}
+
 	@Test
 	def void expectedPluginsAreAdded() {
 		project.apply(pluginClass)

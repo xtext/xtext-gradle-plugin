@@ -13,6 +13,10 @@ class XtextBuilderPluginTest extends AbstractPluginTest {
 		XtextBuilderPlugin
 	}
 
+	override getPluginId() {
+		'org.xtext.builder'
+	}
+
 	@Test
 	def void xtextExtensionIsAdded() {
 		project.apply(pluginClass)

@@ -9,6 +9,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
+import static org.junit.Assert.*
+
 /**
  * Abstract base class for all plugin unit tests.
  * Contains some basic tests that every plugin should suffice.
@@ -21,6 +23,8 @@ abstract class AbstractPluginTest {
 	protected File projectDir
 
 	abstract def Class<? extends Plugin<?>> getPluginClass()
+
+	abstract def String getPluginId()
 
 	/** 
 	 * Setup the root project.
@@ -41,6 +45,13 @@ abstract class AbstractPluginTest {
 
 	protected def void apply(Project project, Class<? extends Plugin<?>> pluginClass) {
 		project.apply[plugin(pluginClass)]
+	}
+
+	@Test
+	def void canBeAppliedById() {
+		project.pluginManager.apply(pluginId)
+
+		assertTrue(project.plugins.hasPlugin(pluginClass))
 	}
 
 	@Test

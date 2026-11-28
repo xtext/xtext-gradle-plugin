@@ -12,6 +12,10 @@ class XtendLanguagePluginTest extends AbstractPluginTest {
 		XtendLanguagePlugin
 	}
 
+	override getPluginId() {
+		'org.xtext.xtend'
+	}
+
 	@Test
 	def void expectedPluginsAreAdded() {
 		project.apply(pluginClass)

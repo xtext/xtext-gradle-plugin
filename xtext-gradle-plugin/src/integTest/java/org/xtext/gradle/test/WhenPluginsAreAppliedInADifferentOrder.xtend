@@ -31,6 +31,28 @@ class WhenPluginsAreAppliedInADifferentOrder extends AbstractIntegrationTest {
 	}
 
 	@Test
+	def void theXtendBasePluginWorksWithSourceSetsThatAreAddedLater() {
+		buildFile.content = '''
+			plugins {
+				id 'org.xtext.xtend-base'
+			}
+
+			sourceSets {
+				greetings
+			}
+
+			dependencies {
+				greetingsImplementation 'org.eclipse.xtext:org.eclipse.xtend.lib:«xtextVersion»'
+			}
+		'''
+		createFile('src/greetings/java/Greeting.xtend', 'class Greeting {}')
+
+		build('greetingsClasses')
+
+		file('build/classes/java/greetings/Greeting.class').shouldExist
+	}
+
+	@Test
 	def void anXtendLanguageDeclaredBeforeTheXtendPluginIsKept() {
 		buildFile << '''
 			apply plugin: 'org.xtext.builder'
