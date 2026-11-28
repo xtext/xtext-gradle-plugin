@@ -14,6 +14,7 @@ import org.gradle.api.artifacts.Configuration
 import org.gradle.api.plugins.JavaBasePlugin
 import org.gradle.api.plugins.JavaPluginExtension
 import org.gradle.api.tasks.Delete
+import org.gradle.api.tasks.TaskProvider
 import org.gradle.api.tasks.compile.JavaCompile
 import org.gradle.plugins.ide.eclipse.EclipsePlugin
 import org.gradle.plugins.ide.eclipse.model.EclipseModel
@@ -46,7 +47,7 @@ class XtextBuilderPlugin implements Plugin<Project> {
 
 	private def createGeneratorTasks() {
 		xtext.sourceSets.all [ sourceSet |
-			val generatorTask = project.tasks.create(sourceSet.generatorTaskName, XtextGenerate) [
+			val generatorTask = project.tasks.register(sourceSet.generatorTaskName, XtextGenerate) [
 				sources = sourceSet
 				sourceSetOutputs = sourceSet.output
 				languages = xtext.languages
@@ -54,7 +55,7 @@ class XtextBuilderPlugin implements Plugin<Project> {
 				options.encoding.convention("UTF-8")
 			]
 			setupXtextClasspath(sourceSet, generatorTask)
-			project.tasks.create('clean' + sourceSet.generatorTaskName.toFirstUpper, Delete) [
+			project.tasks.register('clean' + sourceSet.generatorTaskName.toFirstUpper, Delete) [
 				delete([
 					xtext.languages.map[generator.outlets].flatten.filter[cleanAutomatically.get].map [
 						sourceSet.output.getDir(it)
@@ -64,9 +65,9 @@ class XtextBuilderPlugin implements Plugin<Project> {
 		]
 	}
 
-	private def setupXtextClasspath(XtextSourceDirectorySet sourceSet, XtextGenerate generatorTask) {
+	private def setupXtextClasspath(XtextSourceDirectorySet sourceSet, TaskProvider<XtextGenerate> generatorTask) {
 		val xtextTooling = project.configurations.create(sourceSet.qualifyConfigurationName("xtextTooling"))
-		generatorTask.xtextClasspath.from(xtextTooling)
+		generatorTask.configure[xtextClasspath.from(xtextTooling)]
 		xtextTooling.extendsFrom(xtextLanguages)
 		#[
 			'org.eclipse.xtext:org.eclipse.xtext',
@@ -120,9 +121,9 @@ class XtextBuilderPlugin implements Plugin<Project> {
 				generator.javaSourceLevel.convention(project.provider[java.sourceCompatibility.majorVersion])
 			]
 			java.sourceSets.all [ javaSourceSet |
-				val javaCompile = project.tasks.getByName(javaSourceSet.compileJavaTaskName) as JavaCompile
+				val javaCompile = project.tasks.named(javaSourceSet.compileJavaTaskName, JavaCompile)
 				xtext.sourceSets.maybeCreate(javaSourceSet.name) => [ xtextSourceSet |
-					val generatorTask = project.tasks.getByName(xtextSourceSet.generatorTaskName) as XtextGenerate
+					val generatorTask = project.tasks.named(xtextSourceSet.generatorTaskName, XtextGenerate)
 					xtextSourceSet.srcDirs([javaSourceSet.java.srcDirs] as Callable<Set<File>>)
 					xtextSourceSet.srcDirs([javaSourceSet.resources.srcDirs] as Callable<Set<File>>)
 					javaSourceSet.allSource.srcDirs([
@@ -135,14 +136,18 @@ class XtextBuilderPlugin implements Plugin<Project> {
 						val javaProducingOutlets = xtext.languages.map[generator.outlets].flatten.filter[producesJava.get]
 						project.files(javaProducingOutlets.map[xtextSourceSet.output.getDir(it)]).builtBy(generatorTask)
 					] as Callable<Iterable<File>>)
-					javaCompile.dependsOn(generatorTask)
-					javaCompile.doLast(new Action<Task>() {
-						override void execute(Task it) {
-							generatorTask.installDebugInfo(javaCompile.destinationDirectory.get.asFile)
-						}
-					})
-					generatorTask.options.encoding.set(project.provider[javaCompile.options.encoding ?: "UTF-8"])
-					generatorTask.classpath.from(project.provider[javaSourceSet.compileClasspath])
+					javaCompile.configure [
+						dependsOn(generatorTask)
+						doLast(new Action<Task>() {
+							override void execute(Task it) {
+								generatorTask.get.installDebugInfo(javaCompile.get.destinationDirectory.get.asFile)
+							}
+						})
+					]
+					generatorTask.configure [
+						options.encoding.set(project.provider[javaCompile.get.options.encoding ?: "UTF-8"])
+						classpath.from(project.provider[javaSourceSet.compileClasspath])
+					]
 				]
 			]
 		]
@@ -150,9 +155,10 @@ class XtextBuilderPlugin implements Plugin<Project> {
 
 	private def integrateWithEclipsePlugin() {
 		project.plugins.withType(EclipsePlugin) [
-			val settingsTask = project.tasks.create("xtextEclipseSettings", XtextEclipseSettings)
-			settingsTask.languages = xtext.languages
-			settingsTask.sourceSets = xtext.sourceSets
+			val settingsTask = project.tasks.register("xtextEclipseSettings", XtextEclipseSettings) [
+				languages = xtext.languages
+				sourceSets = xtext.sourceSets
+			]
 
 			val eclipse = project.extensions.getByType(EclipseModel)
 			eclipse.project.buildCommand("org.eclipse.xtext.ui.shared.xtextBuilder")
@@ -164,10 +170,10 @@ class XtextBuilderPlugin implements Plugin<Project> {
 	private static class LazyXtextVersion {
 		val XtextExtension xtext
 		val Configuration languages
-		val XtextGenerate task
+		val TaskProvider<XtextGenerate> task
 		var String version
 
-		new(XtextExtension xtext, Configuration languages, XtextGenerate task) {
+		new(XtextExtension xtext, Configuration languages, TaskProvider<XtextGenerate> task) {
 			this.xtext = xtext
 			this.languages = languages
 			this.task = task
@@ -175,6 +181,7 @@ class XtextBuilderPlugin implements Plugin<Project> {
 
 		def String getVersion() {
 			if (version === null) {
+				val task = task.get
 				version = xtext.getXtextVersion(task.classpath) ?: xtext.getXtextVersion(languages)
 				if (version === null && !task.mainSources.empty) {
 					throw new GradleException('''Could not infer Xtext classpath for «task», because xtext.version was not set and no xtext libraries were found in «task.classpath» or «languages»''')
