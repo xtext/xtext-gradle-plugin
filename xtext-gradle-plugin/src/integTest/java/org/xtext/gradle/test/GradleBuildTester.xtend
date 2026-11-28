@@ -45,7 +45,11 @@ class GradleBuildTester extends ExternalResource {
 	}
 
 	def BuildResult buildAndFail(String... tasks) {
-		gradle.withArguments(tasks + defaultArguments).buildAndFail
+		val result = gradle.withArguments(tasks + defaultArguments).buildAndFail
+		if (result.output.contains("Deprecated Gradle features were used")) {
+			fail("The build used deprecated Gradle features:\n" + result.output)
+		}
+		result
 	}
 
 	private def getDefaultArguments() {
