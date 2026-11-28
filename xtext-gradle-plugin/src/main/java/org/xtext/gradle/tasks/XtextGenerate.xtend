@@ -15,9 +15,12 @@ import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.Nested
 import org.gradle.api.tasks.OutputDirectories
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.SkipWhenEmpty
 import org.gradle.api.tasks.TaskAction
 import org.gradle.work.ChangeType
+import org.gradle.work.DisableCachingByDefault
 import org.gradle.work.Incremental
 import org.gradle.work.InputChanges
 import org.xtext.gradle.XtextBuilderPlugin
@@ -30,6 +33,7 @@ import org.xtext.gradle.protocol.IncrementalXtextBuilder
 import org.xtext.gradle.tasks.internal.IncrementalXtextBuilderProvider
 import org.xtext.gradle.protocol.GradleInstallDebugInfoRequest.SourceInstaller
 
+@DisableCachingByDefault(because = "Build cache support is not implemented")
 abstract class XtextGenerate extends DefaultTask {
 
 	static val builderJar = {
@@ -56,6 +60,7 @@ abstract class XtextGenerate extends DefaultTask {
 
 	@InputFiles
 	@Incremental
+	@PathSensitive(PathSensitivity.ABSOLUTE)
 	def getAllSources() {
 		sources.files
 	}
@@ -63,6 +68,7 @@ abstract class XtextGenerate extends DefaultTask {
 	@InputFiles
 	@SkipWhenEmpty
 	@IgnoreEmptyDirectories
+	@PathSensitive(PathSensitivity.ABSOLUTE)
 	def getMainSources() {
 		val extensions = languages.filter[!generator.outlets.empty].map[fileExtensions.get].flatten.map["**/*." + it]
 		sources.files.matching[include(extensions)]

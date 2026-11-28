@@ -9,9 +9,11 @@ import org.gradle.api.JavaVersion
 import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.OutputFiles
 import org.gradle.api.tasks.TaskAction
+import org.gradle.work.DisableCachingByDefault
 import org.xtext.gradle.protocol.GradleInstallDebugInfoRequest.SourceInstaller
 import org.xtext.gradle.tasks.internal.XtextEclipsePreferences
 
+@DisableCachingByDefault(because = "Not worth caching")
 class XtextEclipseSettings extends DefaultTask {
 
 	@Accessors @Internal Set<XtextSourceDirectorySet> sourceSets

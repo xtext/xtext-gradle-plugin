@@ -78,6 +78,27 @@ class BuildingASimpleXtendProject extends AbstractXtendIntegrationTest {
 	
 
 	@Test
+	def void filesCanBeMovedToAnotherSourceFolder() {
+		buildFile << '''
+			sourceSets.main.java.srcDir 'src/main/xtend'
+		'''
+		val upStream = createFile('src/main/java/UpStream.xtend', '''class UpStream {}''')
+		val downStream = createFile('src/main/java/DownStream.xtend', '''class DownStream extends UpStream {}''')
+		build("build")
+
+		upStream.delete
+		createFile('src/main/xtend/UpStream.xtend', '''class UpStream {}''')
+		build("build").xtextTask.shouldNotBeUpToDate
+
+		downStream.content = '''
+			class DownStream extends UpStream {
+				def void foo() {}
+			}
+		'''
+		build("build")
+	}
+
+	@Test
 	def affectedResourcesAreDetectedAcrossXtendAndJava() {
 		val upStream = createFile('src/main/java/A.xtend', '''
 			class A {}
