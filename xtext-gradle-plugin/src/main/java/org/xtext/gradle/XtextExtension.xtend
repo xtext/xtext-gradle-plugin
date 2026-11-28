@@ -75,7 +75,7 @@ abstract class Language implements Named {
 
 	@Nested abstract def ValidatorConfig getValidator()
 
-	abstract def MapProperty<String, Object> getPreferences()
+	abstract def MapProperty<String, String> getPreferences()
 
 	def generator(Action<? super GeneratorConfig> action) {
 		action.execute(generator)
@@ -89,8 +89,11 @@ abstract class Language implements Named {
 		action.execute(validator)
 	}
 
-	def preferences(Map<String, String> preferences) {
-		this.preferences.putAll(preferences)
+	/**
+	 * Adds the given preferences and converts values that are not strings with toString().
+	 */
+	def preferences(Map<String, ?> preferences) {
+		preferences.forEach[key, value|this.preferences.put(key, String.valueOf(value))]
 	}
 }
 

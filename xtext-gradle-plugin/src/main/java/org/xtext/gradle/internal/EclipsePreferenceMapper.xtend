@@ -35,7 +35,7 @@ class EclipsePreferenceMapper {
 			prefs += getOutletPreferences(language, outlet)
 		]
 		language.validator.severities.get.forEach[code, severity|prefs.put(code, severity.toString)]
-		language.preferences.get.forEach[key, value|prefs.put(key, value.toString)]
+		prefs.putAll(language.preferences.get)
 		prefs
 	}
 

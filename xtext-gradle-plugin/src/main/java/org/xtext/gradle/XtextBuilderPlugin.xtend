@@ -77,7 +77,7 @@ class XtextBuilderPlugin implements Plugin<Project> {
 			sourceInstaller = language.debugger.sourceInstaller.get
 			hideSyntheticVariables = language.debugger.hideSyntheticVariables.get
 			preferences = newLinkedHashMap
-			language.preferences.get.forEach[key, value|preferences.put(key, value.toString)]
+			preferences.putAll(language.preferences.get)
 			language.validator.severities.get.forEach[code, severity|preferences.put(code, severity.toString)]
 			outlets = language.generator.outlets.map [ outlet |
 				new OutletSettings => [
