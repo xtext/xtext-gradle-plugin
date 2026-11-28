@@ -1,7 +1,6 @@
 package org.xtext.gradle.test
 
 import java.io.File
-import org.apache.maven.artifact.versioning.ComparableVersion
 import org.gradle.testkit.runner.BuildResult
 import org.gradle.testkit.runner.BuildTask
 import org.junit.Before
@@ -14,7 +13,7 @@ abstract class AbstractIntegrationTest {
 	@Rule public extension GradleBuildTester tester = new GradleBuildTester
 	protected extension ProjectUnderTest rootProject
 
-	final static ComparableVersion XTEXT_VERSION = new ComparableVersion(System.getProperty("xtext.version", MinimumVersions.XTEXT))
+	final static String XTEXT_VERSION = System.getProperty("xtext.version", MinimumVersions.XTEXT)
 
 	@Before
 	def void setup() {
@@ -51,11 +50,11 @@ abstract class AbstractIntegrationTest {
 		new OutputSnapshot(baseDir)
 	}
 
-	def ComparableVersion getXtextVersion() {
+	def String getXtextVersion() {
 		XTEXT_VERSION
 	}
 
-	def ComparableVersion getGradleVersion() {
+	def String getGradleVersion() {
 		GradleBuildTester.GRADLE_VERSION
 	}
 

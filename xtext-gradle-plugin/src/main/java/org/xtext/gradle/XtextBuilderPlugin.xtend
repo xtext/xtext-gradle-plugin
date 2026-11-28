@@ -4,7 +4,6 @@ import java.io.File
 import java.util.LinkedHashSet
 import java.util.Set
 import java.util.concurrent.Callable
-import org.apache.maven.artifact.versioning.ComparableVersion
 import org.gradle.api.GradleException
 import org.gradle.api.Plugin
 import org.gradle.api.Project
@@ -219,7 +218,7 @@ class XtextBuilderPlugin implements Plugin<Project> {
 			if (version === null) {
 				version = xtext.getXtextVersion(task.get.classpath) ?: xtext.getXtextVersion(languages)
 			}
-			if (version !== null && new ComparableVersion(version) < new ComparableVersion(MinimumVersions.XTEXT)) {
+			if (version !== null && !MinimumVersions.isSupportedXtextVersion(version)) {
 				throw new GradleException('''Xtext «version» is no longer supported. The minimum version is «MinimumVersions.XTEXT»''')
 			}
 			version

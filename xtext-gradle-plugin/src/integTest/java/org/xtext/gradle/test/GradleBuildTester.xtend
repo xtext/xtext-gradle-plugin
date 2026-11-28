@@ -6,7 +6,6 @@ import java.nio.charset.StandardCharsets
 import java.util.Collections
 import java.util.Set
 import java.util.regex.Pattern
-import org.apache.maven.artifact.versioning.ComparableVersion
 import org.eclipse.xtend.lib.annotations.Accessors
 import org.gradle.testkit.runner.BuildResult
 import org.gradle.testkit.runner.BuildTask
@@ -20,7 +19,7 @@ import org.xtext.gradle.MinimumVersions
 import static org.junit.Assert.*
 
 class GradleBuildTester extends ExternalResource {
-	public final static ComparableVersion GRADLE_VERSION = new ComparableVersion(System.getProperty("gradle.version", MinimumVersions.GRADLE))
+	public final static String GRADLE_VERSION = System.getProperty("gradle.version", MinimumVersions.GRADLE)
 	final static Pattern UNEXPECTED_FAILURE = Pattern.compile(
 		"Deprecated Gradle features were used|problems? w(as|ere) found \\w+ the configuration cache|Configuration cache state could not be cached"
 	)
@@ -35,7 +34,7 @@ class GradleBuildTester extends ExternalResource {
 			projectDir = temp.newFolder(name)
 			owner = this
 		]
-		gradle = GradleRunner.create.withGradleVersion(GRADLE_VERSION.toString).withPluginClasspath.withProjectDir(rootProject.projectDir).forwardOutput()
+		gradle = GradleRunner.create.withGradleVersion(GRADLE_VERSION).withPluginClasspath.withProjectDir(rootProject.projectDir).forwardOutput()
 	}
 
 	override protected after() {
@@ -73,7 +72,7 @@ class GradleBuildTester extends ExternalResource {
 	 * Isolated projects turns the configuration cache on as well. Its property has another name before Gradle 9.7.
 	 */
 	private static def getIsolatedProjectsArgument() {
-		val stable = GradleVersion.version(GRADLE_VERSION.toString) >= GradleVersion.version("9.7")
+		val stable = GradleVersion.version(GRADLE_VERSION) >= GradleVersion.version("9.7")
 		'''-Dorg.gradle.«IF !stable»unsafe.«ENDIF»isolated-projects=true'''.toString
 	}
 

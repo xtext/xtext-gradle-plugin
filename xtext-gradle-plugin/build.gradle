@@ -64,9 +64,6 @@ dependencies {
 	implementation 'org.eclipse.platform:org.eclipse.equinox.preferences:3.6.1'
 	implementation 'org.eclipse.platform:org.eclipse.equinox.common:3.8.0'
 	implementation 'org.osgi:org.osgi.framework:1.8.0'
-	implementation('org.apache.maven:maven-artifact:3.8.2') {
-		transitive = false
-	}
 	protocol project(':xtext-gradle-protocol')
 	testImplementation gradleApi()
 	testImplementation 'org.ow2.asm:asm:9.11.1'
