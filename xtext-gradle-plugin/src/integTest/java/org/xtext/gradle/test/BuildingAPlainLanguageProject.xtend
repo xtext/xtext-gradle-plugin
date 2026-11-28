@@ -3,6 +3,8 @@ package org.xtext.gradle.test
 import org.gradle.testkit.runner.TaskOutcome
 import org.junit.Test
 
+import static org.junit.Assert.*
+
 //TODO use a different language than Xtend
 class BuildingAPlainLanguageProject extends AbstractIntegrationTest {
 
@@ -16,8 +18,8 @@ class BuildingAPlainLanguageProject extends AbstractIntegrationTest {
 			}
 
 			dependencies {
-				compile 'org.eclipse.xtend:org.eclipse.xtend.lib:«xtextVersion»'
-				xtextLanguages 'org.eclipse.xtend:org.eclipse.xtend.core:«xtextVersion»'
+				compile 'org.eclipse.xtext:org.eclipse.xtend.lib:«xtextVersion»'
+				xtextLanguages 'org.eclipse.xtext:org.eclipse.xtend.core:«xtextVersion»'
 			}
 
 			xtext {
@@ -137,6 +139,27 @@ class BuildingAPlainLanguageProject extends AbstractIntegrationTest {
 		build('cleanGenerateXtext')
 
 		staleFile.shouldExist
+	}
+
+	@Test
+	def void languagesPublishedWithTheOldXtendCoordinatesUseTheConfiguredXtextVersion() {
+		buildFile << '''
+			dependencies {
+				xtextLanguages 'org.eclipse.xtend:org.eclipse.xtend.lib:2.35.0'
+			}
+
+			tasks.register('printXtextClasspath') {
+				def xtextClasspath = generateXtext.xtextClasspath
+				doLast {
+					xtextClasspath.each { println it.name }
+				}
+			}
+		'''
+
+		val output = build('printXtextClasspath').output
+
+		assertTrue(output.contains('''org.eclipse.xtend.lib-«xtextVersion».jar'''))
+		assertFalse(output.contains('org.eclipse.xtend.lib-2.35.0.jar'))
 	}
 
 	/*

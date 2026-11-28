@@ -59,7 +59,7 @@ configurations {
 
 dependencies {
 	builder project(':xtext-gradle-builder')
-	implementation "org.eclipse.xtend:org.eclipse.xtend.lib:$minimumXtextVersion"
+	implementation "org.eclipse.xtext:org.eclipse.xtend.lib:$minimumXtextVersion"
 	implementation 'com.google.guava:guava:33.5.0-jre'
 	implementation 'org.eclipse.platform:org.eclipse.equinox.preferences:3.6.1'
 	implementation 'org.eclipse.platform:org.eclipse.equinox.common:3.8.0'
