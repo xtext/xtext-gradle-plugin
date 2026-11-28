@@ -1,6 +1,5 @@
 description 'A plugin for invoking Xtext base Code generators'
 
-apply plugin: 'nebula.facet'
 apply plugin: 'org.xtext.xtend'
 apply plugin: 'java-gradle-plugin'
 apply plugin: 'com.gradle.plugin-publish'
@@ -9,10 +8,10 @@ apply plugin: 'maven-publish'
 group = 'org.xtext'
 version = findProperty('releaseVersion')
 
-facets {
+sourceSets {
 	integTest {
-		parentSourceSet = 'test'
-		testTaskName = 'minimumIntegrationTest'
+		compileClasspath += sourceSets.main.output
+		runtimeClasspath += sourceSets.main.output
 	}
 }
 
@@ -54,6 +53,12 @@ configurations {
 	testImplementation {
 		extendsFrom protocol
 	}
+	integTestImplementation {
+		extendsFrom testImplementation
+	}
+	integTestRuntimeOnly {
+		extendsFrom testRuntimeOnly
+	}
 }
 
 dependencies {
@@ -88,21 +93,21 @@ tasks.withType(Test) {
 	systemProperty 'org.gradle.testkit.dir', testkitDir
 }
 
-minimumIntegrationTest {
-	reports.html.destination = file("$testReportDir/$name")
-	reports.junitXml.destination = file("$testResultsDir/$name")
-	systemProperty 'gradle.version', minimumGradleVersion
-	systemProperty 'xtext.version', minimumXtextVersion
+def integrationTest = { String name, String gradleVersion, String xtextVersion, String javaVersion ->
+	tasks.register(name, Test) {
+		description = "Runs the integration tests against Gradle $gradleVersion and Xtext $xtextVersion on Java $javaVersion"
+		group = 'verification'
+		testClassesDirs = sourceSets.integTest.output.classesDirs
+		classpath = sourceSets.integTest.runtimeClasspath
+		javaLauncher = javaToolchains.launcherFor {
+			languageVersion = JavaLanguageVersion.of(javaVersion as int)
+		}
+		systemProperty 'gradle.version', gradleVersion
+		systemProperty 'xtext.version', xtextVersion
+	}
 }
 
-task latestIntegrationTest(type: Test) {
-	classpath = minimumIntegrationTest.classpath
-	testClassesDirs = minimumIntegrationTest.testClassesDirs
-	systemProperty 'gradle.version', latestGradleVersion
-	systemProperty 'xtext.version', latestXtextVersion
-	javaLauncher.set(javaToolchains.launcherFor {
-        languageVersion.set(JavaLanguageVersion.of(17))
-    })
-}
-
-check.dependsOn(latestIntegrationTest)
+check.dependsOn(
+	integrationTest('minimumIntegrationTest', minimumGradleVersion, minimumXtextVersion, minimumJavaVersion),
+	integrationTest('latestIntegrationTest', latestGradleVersion, latestXtextVersion, latestJavaVersion)
+)
