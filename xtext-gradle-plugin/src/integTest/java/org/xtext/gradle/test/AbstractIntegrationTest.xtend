@@ -62,6 +62,29 @@ abstract class AbstractIntegrationTest {
 		}
 	'''
 
+	/**
+	 * The languages of {@link #getTestLanguages()} for a build script in the Kotlin DSL.
+	 */
+	protected def CharSequence getKotlinTestLanguages() '''
+		dependencies {
+			xtextLanguages(files(«TEST_LANGUAGES.split(File.pathSeparator).map['"' + replace("\\", "/") + '"'].join(", ")»))
+		}
+
+		xtext {
+			version = "«xtextVersion»"
+			languages {
+				create("dmodel") {
+					setup = "org.example.domainmodel.DomainmodelStandaloneSetup"
+					generator.outlet.producesJava = true
+				}
+				create("statemachine") {
+					setup = "org.example.statemachine.StatemachineStandaloneSetup"
+					generator.outlet.producesJava = true
+				}
+			}
+		}
+	'''
+
 	def BuildTask getXtextTask(BuildResult buildResult) {
 		buildResult.getXtextTask(rootProject)
 	}

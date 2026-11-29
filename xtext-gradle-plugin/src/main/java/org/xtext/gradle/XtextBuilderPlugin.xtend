@@ -6,6 +6,7 @@ import java.util.LinkedHashSet
 import java.util.List
 import java.util.Set
 import java.util.concurrent.Callable
+import javax.inject.Inject
 import org.gradle.api.GradleException
 import org.gradle.api.JavaVersion
 import org.gradle.api.Plugin
@@ -20,6 +21,7 @@ import org.gradle.api.attributes.LibraryElements
 import org.gradle.api.attributes.Usage
 import org.gradle.api.attributes.java.TargetJvmEnvironment
 import org.gradle.api.component.AdhocComponentWithVariants
+import org.gradle.api.component.SoftwareComponentFactory
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.FileCollection
 import org.gradle.api.file.FileTree
@@ -51,10 +53,17 @@ class XtextBuilderPlugin implements Plugin<Project> {
 	static val MODEL_JAR = "xtext-model-jar"
 	static val MODELS_JAR_TASK_NAME = "xtextModelsJar"
 
+	val SoftwareComponentFactory softwareComponentFactory
 	Project project
 	XtextExtension xtext
 	Configuration xtextLanguages
 	Provider<XtextBuilders> builders
+	AdhocComponentWithVariants publishedModels
+
+	@Inject
+	new(SoftwareComponentFactory softwareComponentFactory) {
+		this.softwareComponentFactory = softwareComponentFactory
+	}
 
 	override void apply(Project project) {
 		this.project = project
@@ -72,6 +81,8 @@ class XtextBuilderPlugin implements Plugin<Project> {
 			canBeConsumed = false
 			canBeResolved = false
 		]
+		publishedModels = softwareComponentFactory.adhoc("xtext")
+		project.components.add(publishedModels)
 		createGeneratorTasks
 		configureDefaults
 		integrateWithJavaPlugin
@@ -264,7 +275,7 @@ class XtextBuilderPlugin implements Plugin<Project> {
 			attributes[describeAsModelJar]
 			outgoing.artifact(modelsJar)
 		]
-		publishWithJavaLibrary(modelElements)
+		letModelsBePublished(modelElements)
 	}
 
 	private def FileTree modelsIn(XtextSourceSet sourceSet) {
@@ -283,16 +294,24 @@ class XtextBuilderPlugin implements Plugin<Project> {
 	}
 
 	/**
-	 * Adds the jar with the models to what is published for a Java library. A project without models publishes none.
+	 * A Java library publishes the jar with its models along with its other variants.
+	 * Every other project can publish the models as a component of their own, called xtext.
 	 */
-	private def publishWithJavaLibrary(Configuration modelElements) {
+	private def letModelsBePublished(Configuration modelElements) {
+		publishedModels.addModelsJar(modelElements)
 		project.pluginManager.withPlugin("java") [
-			val javaLibrary = project.components.getByName("java") as AdhocComponentWithVariants
-			javaLibrary.addVariantsFromConfiguration(modelElements) [
-				if (modelFileExtensions.empty) {
-					skip
-				}
-			]
+			(project.components.getByName("java") as AdhocComponentWithVariants).addModelsJar(modelElements)
+		]
+	}
+
+	/**
+	 * A project without models publishes no jar for them.
+	 */
+	private def addModelsJar(AdhocComponentWithVariants component, Configuration modelElements) {
+		component.addVariantsFromConfiguration(modelElements) [
+			if (modelFileExtensions.empty) {
+				skip
+			}
 		]
 	}
 

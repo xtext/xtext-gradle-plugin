@@ -32,18 +32,7 @@ class WhenModelsArePublished extends AbstractIntegrationTest {
 
 			«testLanguages»
 
-			publishing {
-				publications {
-					library(MavenPublication) {
-						from components.java
-					}
-				}
-				repositories {
-					maven {
-						url = layout.projectDirectory.dir('../repository')
-					}
-				}
-			}
+			«publish('java')»
 		'''
 		library.createFile('src/main/java/Order.dmodel', '''
 			package shop {
@@ -77,6 +66,21 @@ class WhenModelsArePublished extends AbstractIntegrationTest {
 		''')
 	}
 
+	private def publish(String component) '''
+		publishing {
+			publications {
+				library(MavenPublication) {
+					from components.«component»
+				}
+			}
+			repositories {
+				maven {
+					url = layout.projectDirectory.dir('../repository')
+				}
+			}
+		}
+	'''
+
 	@Test
 	def void aJarWithTheModelsIsPublished() {
 		build(library.path + ':publish')
@@ -91,6 +95,139 @@ class WhenModelsArePublished extends AbstractIntegrationTest {
 
 	@Test
 	def void thePublishedModelsCanBeReferredTo() {
+		build(library.path + ':publish')
+
+		build(consumer.path + ':generateXtext')
+
+		consumer.file('build/statemachine/main/shop/OrderStatus.java').shouldExist
+	}
+
+	@Test
+	def void aProjectThatIsNoJavaLibraryCanPublishItsModels() {
+		library.buildFile = '''
+			apply plugin: 'org.xtext.builder'
+			apply plugin: 'maven-publish'
+
+			group = 'org.example'
+			version = '1.0'
+
+			«testLanguages»
+
+			xtext.sourceSets {
+				main {
+					sources.srcDir 'src/main/java'
+				}
+			}
+
+			«publish('xtext')»
+		'''
+		build(library.path + ':publish')
+
+		build(consumer.path + ':generateXtext')
+
+		consumer.file('build/statemachine/main/shop/OrderStatus.java').shouldExist
+	}
+
+	@Test
+	def void theModelsCanBeAddedToTheComponentOfAnotherPlugin() {
+		library.buildFile = '''
+			import javax.inject.Inject
+			import org.gradle.api.component.SoftwareComponentFactory
+
+			class HeroLibraryPlugin implements Plugin<Project> {
+				final SoftwareComponentFactory components
+
+				@Inject
+				HeroLibraryPlugin(SoftwareComponentFactory components) {
+					this.components = components
+				}
+
+				void apply(Project project) {
+					project.components.add(components.adhoc('heroLibrary'))
+				}
+			}
+
+			apply plugin: HeroLibraryPlugin
+			apply plugin: 'org.xtext.builder'
+			apply plugin: 'maven-publish'
+
+			group = 'org.example'
+			version = '1.0'
+
+			«testLanguages»
+
+			xtext.sourceSets {
+				main {
+					sources.srcDir 'src/main/java'
+				}
+			}
+
+			components.heroLibrary.addVariantsFromConfiguration(configurations.xtextModelElements) {}
+
+			«publish('heroLibrary')»
+		'''
+		build(library.path + ':publish')
+
+		build(consumer.path + ':generateXtext')
+
+		consumer.file('build/statemachine/main/shop/OrderStatus.java').shouldExist
+	}
+
+	@Test
+	def void theModelsCanBePublishedAndReferredToInKotlin() {
+		library.buildFile.delete
+		library.file('build.gradle.kts').content = '''
+			plugins {
+				id("org.xtext.builder")
+				`maven-publish`
+			}
+
+			group = "org.example"
+			version = "1.0"
+
+			«kotlinTestLanguages»
+
+			xtext {
+				sourceSets {
+					create("main") {
+						sources.srcDir("src/main/java")
+					}
+				}
+			}
+
+			publishing {
+				publications {
+					create<MavenPublication>("library") {
+						from(components["xtext"])
+					}
+				}
+				repositories {
+					maven {
+						url = uri(layout.projectDirectory.dir("../repository"))
+					}
+				}
+			}
+		'''
+		consumer.buildFile.delete
+		consumer.file('build.gradle.kts').content = '''
+			plugins {
+				java
+				id("org.xtext.builder")
+			}
+
+			repositories {
+				maven {
+					url = uri(layout.projectDirectory.dir("../repository"))
+				}
+				mavenCentral()
+			}
+
+			«kotlinTestLanguages»
+
+			dependencies {
+				xtextModels("org.example:library:1.0")
+			}
+		'''
 		build(library.path + ':publish')
 
 		build(consumer.path + ':generateXtext')
