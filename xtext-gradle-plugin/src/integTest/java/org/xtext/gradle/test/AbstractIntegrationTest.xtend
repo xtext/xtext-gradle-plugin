@@ -99,6 +99,21 @@ abstract class AbstractIntegrationTest {
 	}
 
 	/**
+	 * Lets the builds of a test share a local build cache. It stays where it is when the build is relocated.
+	 * The builds have to run with --build-cache.
+	 */
+	def void useLocalBuildCache() {
+		file('settings.gradle') << '''
+
+			buildCache {
+				local {
+					directory = new File(rootDir, '../build-cache')
+				}
+			}
+		'''
+	}
+
+	/**
 	 * Gradle starts another daemon for builds with other JVM arguments.
 	 */
 	def void inAnotherDaemon(()=>void work) {

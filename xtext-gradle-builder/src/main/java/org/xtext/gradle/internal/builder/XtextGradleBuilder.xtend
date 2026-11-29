@@ -5,6 +5,7 @@ import com.google.inject.Guice
 import java.io.Closeable
 import java.io.File
 import java.io.IOException
+import java.util.LinkedHashSet
 import java.util.List
 import java.util.Set
 import java.util.concurrent.ConcurrentHashMap
@@ -74,6 +75,7 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 				dirtyFiles = gradleRequest.dirtyFiles.map[URI.createFileURI(absolutePath)].toList
 				deletedFiles = gradleRequest.deletedFiles.map[URI.createFileURI(absolutePath)].toList
 				state = stateOfGeneratedCode
+				addMovedFiles(gradleRequest)
 			}
 
 			afterValidate = validator
@@ -113,9 +115,26 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 	}
 
 	/**
+	 * Gradle compares the sources by their paths within their source folders. It does not report a file that moved to
+	 * another source folder, so the index is compared with the files on disk.
+	 */
+	private def void addMovedFiles(BuildRequest request, GradleBuildRequest gradleRequest) {
+		val registry = IResourceServiceProvider.Registry.INSTANCE
+		val files = gradleRequest.allFiles.map[URI.createFileURI(absolutePath)].toSet
+		val indexed = request.state.resourceDescriptions.allResourceDescriptions.map[URI].toSet
+		val deleted = new LinkedHashSet(request.deletedFiles)
+		deleted += indexed.filter[!files.contains(it)]
+		val dirty = new LinkedHashSet(request.dirtyFiles)
+		dirty += files.filter[!indexed.contains(it) && registry.getResourceServiceProvider(it)?.canHandle(it) == true]
+		request.deletedFiles = deleted.toList
+		request.dirtyFiles = dirty.toList
+	}
+
+	/**
 	 * Updates the index of the model path to match the models on disk.
 	 * It compares every entry with the index, also when Gradle reports no change for it. Another project may have
-	 * indexed another version of an entry that both projects read.
+	 * indexed another version of an entry that both projects read. Or a model may have moved to another entry, which
+	 * Gradle does not report either.
 	 */
 	private def List<ModelpathEntry> indexModelpath(GradleBuildRequest gradleRequest) {
 		if (gradleRequest.modelpathFileExtensions.empty) {

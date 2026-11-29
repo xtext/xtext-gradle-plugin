@@ -1,6 +1,8 @@
 package org.xtext.gradle.test
 
 import java.io.File
+import java.nio.charset.StandardCharsets
+import org.gradle.testkit.runner.TaskOutcome
 import org.junit.Test
 import org.xtext.gradle.test.GradleBuildTester.ProjectUnderTest
 
@@ -189,6 +191,53 @@ class WhenModelsAreInDifferentProjects extends AbstractIntegrationTest {
 			build('generateXtext')
 			snapshot.assertChangedClasses('OrderStatus')
 		]
+	}
+
+	@Test
+	def void anUpStreamModelCanMoveToAnotherSourceFolder() {
+		build('generateXtext')
+
+		val movedOrder = upStreamProject.file('src/main/java/Order.dmodel')
+		movedOrder.content = order.contentAsString
+		order.delete
+		build('generateXtext').getXtextTask(downStreamProject).shouldBeUpToDate
+		downStreamProject.file('src/main/resources/OrderStatus.statemachine') << '''
+			state closed
+			end
+		'''
+
+		build('generateXtext')
+	}
+
+	@Test
+	def void theDownStreamCodeIsTakenFromTheCacheInAnotherLocation() {
+		useLocalBuildCache
+		downStreamProject.createFile('src/main/resources/OrderPayment.statemachine', '''
+			statemachine shop.OrderPayment for shop.Order
+
+			state unpaid
+			end
+		''')
+		build('generateXtext', '--build-cache')
+
+		relocate
+		build('generateXtext', '--build-cache').getXtextTask(downStreamProject).shouldBe(TaskOutcome.FROM_CACHE)
+		val snapshot = snapshot(downStreamProject.projectDir)
+		downStreamProject.file('src/main/resources/OrderStatus.statemachine') << '''
+			state closed
+			end
+		'''
+		build('generateXtext', '--build-cache')
+
+		snapshot.assertChangedClasses('OrderStatus')
+	}
+
+	@Test
+	def void theIndexOfTheDownStreamProjectHasNoAbsolutePaths() {
+		build('generateXtext')
+
+		val index = new String(downStreamProject.file('build/tmp/generateXtext/xtext-index').content, StandardCharsets.UTF_8)
+		assertFalse(index.contains(rootProject.projectDir.parentFile.name))
 	}
 
 	@Test

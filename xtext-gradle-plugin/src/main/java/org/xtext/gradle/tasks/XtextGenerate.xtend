@@ -15,8 +15,10 @@ import org.gradle.api.file.FileTree
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.specs.Spec
+import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Classpath
 import org.gradle.api.tasks.IgnoreEmptyDirectories
+import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.Nested
@@ -29,7 +31,6 @@ import org.gradle.api.services.ServiceReference
 import org.gradle.api.tasks.SkipWhenEmpty
 import org.gradle.api.tasks.TaskAction
 import org.gradle.work.ChangeType
-import org.gradle.work.DisableCachingByDefault
 import org.gradle.work.Incremental
 import org.gradle.jvm.toolchain.JavaCompiler
 import org.gradle.work.InputChanges
@@ -43,7 +44,7 @@ import static org.xtext.gradle.internal.FilesWithExtensions.*
 /**
  * Validates the files of Xtext languages and generates code from them.
  */
-@DisableCachingByDefault(because = "Build cache support is not implemented")
+@CacheableTask
 abstract class XtextGenerate extends DefaultTask {
 
 	val projectName = project.name
@@ -66,6 +67,9 @@ abstract class XtextGenerate extends DefaultTask {
 			language.dateIncludedInGeneratedAnnotation.convention(false)
 			language.outlets.configureEach[cleanAutomatically.convention(true)]
 		]
+		outputs.cacheIf("an outlet that generates files only once is not an output of the task") [
+			!languages.exists[outlets.exists[!cleanAutomatically.get]]
+		]
 	}
 
 	/**
@@ -79,7 +83,7 @@ abstract class XtextGenerate extends DefaultTask {
 	 */
 	@InputFiles
 	@Incremental
-	@PathSensitive(PathSensitivity.ABSOLUTE)
+	@PathSensitive(PathSensitivity.RELATIVE)
 	abstract def ConfigurableFileCollection getSources()
 
 	@Nested
@@ -137,7 +141,8 @@ abstract class XtextGenerate extends DefaultTask {
 
 	/**
 	 * The Xtext index of the sources and of the code generated from them. Each run of the task reads it, so that it
-	 * does not have to generate everything again.
+	 * does not have to generate everything again. This includes runs after the outputs of this task came from the
+	 * build cache.
 	 */
 	@OutputFile
 	abstract def RegularFileProperty getIndexFile()
@@ -145,13 +150,31 @@ abstract class XtextGenerate extends DefaultTask {
 	@InputFiles
 	@SkipWhenEmpty
 	@IgnoreEmptyDirectories
-	@PathSensitive(PathSensitivity.ABSOLUTE)
+	@PathSensitive(PathSensitivity.RELATIVE)
 	def FileTree getMainSources() {
 		withExtensions(sources.asFileTree, languages.filter[!outlets.empty].map[fileExtensions.get].flatten)
 	}
 
 	@ServiceReference(XtextBuilders.NAME)
 	abstract def Property<XtextBuilders> getBuilders()
+
+	/**
+	 * The folders of the outlets, relative to the project. The index stores the generated files relative to the
+	 * project. So Gradle only uses code from the build cache when the outlets are in the same folders.
+	 */
+	@Input
+	def List<String> getOutletFolders() {
+		languages.map[outlets].flatten.map[directory.get.asFile.relativeToProject].toList
+	}
+
+	private def String relativeToProject(File folder) {
+		val project = projectDir.toPath
+		val path = folder.toPath
+		if (path.root != project.root) {
+			return path.toString
+		}
+		project.relativize(path).toString.replace(File.separatorChar, '/')
+	}
 
 	@OutputDirectories
 	def getOutputDirectories() {

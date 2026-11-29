@@ -88,7 +88,7 @@ class BuildingASimpleXtendProject extends AbstractXtendIntegrationTest {
 
 		upStream.delete
 		createFile('src/main/xtend/UpStream.xtend', '''class UpStream {}''')
-		build("build").xtextTask.shouldNotBeUpToDate
+		build("build").xtextTask.shouldBeUpToDate
 
 		downStream.content = '''
 			class DownStream extends UpStream {
@@ -96,6 +96,8 @@ class BuildingASimpleXtendProject extends AbstractXtendIntegrationTest {
 			}
 		'''
 		build("build")
+
+		file('build/xtend/main/UpStream.java').shouldExist
 	}
 
 	@Test

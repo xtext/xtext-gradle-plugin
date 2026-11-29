@@ -1,6 +1,8 @@
 package org.xtext.gradle.test
 
 import com.google.common.io.Files
+import com.google.common.io.MoreFiles
+import com.google.common.io.RecursiveDeleteOption
 import java.io.File
 import java.nio.charset.StandardCharsets
 import java.util.Collections
@@ -44,6 +46,19 @@ class GradleBuildTester extends ExternalResource {
 
 	def ProjectUnderTest getRootProject() {
 		rootProject
+	}
+
+	/**
+	 * Moves the build to another directory and removes its outputs and what Gradle stored about earlier builds, as if
+	 * the build was checked out on another machine.
+	 */
+	def void relocate() {
+		val newLocation = new File(temp.root, rootProject.name + "-relocated")
+		java.nio.file.Files.move(rootProject.projectDir.toPath, newLocation.toPath)
+		rootProject.moveTo(newLocation)
+		MoreFiles.deleteRecursively(new File(newLocation, ".gradle").toPath, RecursiveDeleteOption.ALLOW_INSECURE)
+		rootProject.deleteOutputs
+		gradle.withProjectDir(newLocation)
 	}
 
 	/**
@@ -178,6 +193,19 @@ class GradleBuildTester extends ExternalResource {
 			val file = file(relativePath)
 			file.content = content
 			file
+		}
+
+		private def void moveTo(File newLocation) {
+			projectDir = newLocation
+			subProjects.forEach[moveTo(new File(newLocation, name))]
+		}
+
+		private def void deleteOutputs() {
+			val outputs = file('build')
+			if (outputs.exists) {
+				MoreFiles.deleteRecursively(outputs.toPath, RecursiveDeleteOption.ALLOW_INSECURE)
+			}
+			subProjects.forEach[deleteOutputs]
 		}
 
 		def ProjectUnderTest createSubProject(String name) {
