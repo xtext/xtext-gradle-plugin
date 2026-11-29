@@ -20,7 +20,7 @@ public class GradleBuildRequest {
 	private File temporaryDir;
 	private final Set<File> allFiles = Sets.newHashSet();
 	private final Set<File> dirtyFiles = Sets.newHashSet();
-	private final Set<File> allClasspathEntries = Sets.newHashSet();
+	private final List<File> allClasspathEntries = new ArrayList<>();
 	private final List<File> annotationProcessorPath = new ArrayList<>();
 	private final List<File> allModelpathEntries = new ArrayList<>();
 	private final Set<String> modelpathFileExtensions = Sets.newHashSet();
@@ -67,7 +67,7 @@ public class GradleBuildRequest {
 	/**
 	 * The libraries that provide the Java types that the files can refer to.
 	 */
-	public Set<File> getAllClasspathEntries() {
+	public List<File> getAllClasspathEntries() {
 		return allClasspathEntries;
 	}
 

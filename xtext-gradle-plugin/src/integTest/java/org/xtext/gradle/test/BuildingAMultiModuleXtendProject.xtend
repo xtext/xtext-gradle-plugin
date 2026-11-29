@@ -71,6 +71,50 @@ class BuildingAMultiModuleXtendProject extends AbstractXtendIntegrationTest {
 	}
 
 	@Test
+	def void aClassIsReadFromTheFirstEntryOfTheClasspathThatHasIt() {
+		val otherUpStreamProject = rootProject.createSubProject("otherUpStream")
+		otherUpStreamProject.buildFile = xtendPluginSnippet
+		upStreamProject.createFile("src/main/java/Helper.java", '''
+			public class Helper {
+				public static String fromUpStream() {
+					return "";
+				}
+			}
+		''')
+		otherUpStreamProject.createFile("src/main/java/Helper.java", '''
+			public class Helper {
+				public static String fromOtherUpStream() {
+					return "";
+				}
+			}
+		''')
+		val uses = downStreamProject.createFile("src/main/java/Uses.xtend", '''
+			class Uses {
+				def use() {
+					Helper.fromUpStream
+				}
+			}
+		''')
+		downStreamProject.buildFile << '''
+			dependencies {
+				«implementationScope» project('«otherUpStreamProject.path»')
+			}
+		'''
+		build(downStreamProject.path + ":compileJava")
+
+		downStreamProject.buildFile = '''
+			«xtendPluginSnippet»
+
+			dependencies {
+				«implementationScope» project('«otherUpStreamProject.path»')
+				«implementationScope» project('«upStreamProject.path»')
+			}
+		'''
+		uses.content = uses.contentAsString.replace("fromUpStream", "fromOtherUpStream")
+		build(downStreamProject.path + ":compileJava")
+	}
+
+	@Test
 	def void activeAnnotationsCanReadResourcesByDefault() {
 		upStreamProject.file("src/main/java/ReadingAnnotation.xtend") << '''
 			import org.eclipse.xtend.lib.macro.*
