@@ -54,6 +54,29 @@ class WhenModelsAreInALibrary extends AbstractIntegrationTest {
 	}
 
 	@Test
+	def void aChangeToTheClassesOfALibraryWithModelsRegeneratesNothing() {
+		consumer.buildFile << '''
+			dependencies {
+				xtextModels project('«library.path»')
+			}
+		'''
+		val prices = library.createFile('src/main/java/shop/Prices.java', '''
+			package shop;
+
+			public class Prices {
+			}
+		''')
+		build(consumer.path + ':generateXtext')
+		val snapshot = snapshot(consumer.projectDir)
+
+		prices.content = prices.contentAsString.replace('{', '{ public static int total() { return 0; }')
+		val result = build(consumer.path + ':generateXtext')
+
+		result.getXtextTask(consumer).shouldNotBeUpToDate
+		snapshot.assertChangedClasses()
+	}
+
+	@Test
 	def void aLibraryOnTheCompileClasspathIsNotSearchedForModels() {
 		consumer.buildFile << '''
 			dependencies {

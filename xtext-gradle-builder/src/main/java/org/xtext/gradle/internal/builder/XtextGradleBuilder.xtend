@@ -1,13 +1,9 @@
 package org.xtext.gradle.internal.builder
 
-import com.google.common.hash.Funnels
 import com.google.common.hash.HashCode
-import com.google.common.hash.Hashing
-import com.google.common.io.Files
 import com.google.inject.Guice
 import java.io.Closeable
 import java.io.File
-import java.nio.charset.StandardCharsets
 import java.util.List
 import java.util.Set
 import java.util.concurrent.ConcurrentHashMap
@@ -20,7 +16,6 @@ import org.eclipse.xtext.build.Source2GeneratedMapping
 import org.eclipse.xtext.generator.OutputConfiguration
 import org.eclipse.xtext.generator.OutputConfigurationAdapter
 import org.eclipse.xtext.java.resource.JavaConfig
-import org.eclipse.xtext.mwe.PathTraverser
 import org.eclipse.xtext.parser.IEncodingProvider
 import org.eclipse.xtext.preferences.MapBasedPreferenceValues
 import org.eclipse.xtext.preferences.PreferenceValuesByLanguage
@@ -43,6 +38,7 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 
 	val index = new GradleResourceDescriptions
 	val modelpathHashes = new ConcurrentHashMap<String, HashCode>
+	val modelpathOfGeneratedCode = new ConcurrentHashMap<String, List<HashCode>>
 	val generatedMappings = new ConcurrentHashMap<String, Source2GeneratedMapping>
 	val indexVersions = new ConcurrentHashMap<String, String>
 	val sharedInjector = Guice.createInjector
@@ -63,10 +59,10 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 		val containerHandle = gradleRequest.containerHandle
 		val validator = new GradleValidationCallback(gradleRequest.logger)
 
-		if (indexVersions.get(containerHandle) != gradleRequest.indexVersionOfGeneratedCode) {
-			rebuildFromScratch(gradleRequest)
+		val modelpath = indexModelpath(gradleRequest)
+		if (!generatedCodeMatches(gradleRequest, modelpath)) {
+			gradleRequest.incremental = false
 		}
-		indexModelpath(gradleRequest)
 
 		val request = new BuildRequest => [
 			baseDir = createFolderURI(gradleRequest.projectDir)
@@ -96,73 +92,64 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 		index.setContainer(containerHandle, resultingIndex.resourceDescriptions)
 		generatedMappings.put(containerHandle, resultingIndex.fileMappings)
 		indexVersions.put(containerHandle, gradleRequest.nextIndexVersion)
+		modelpathOfGeneratedCode.put(containerHandle, modelpath)
 	}
 
 	/**
-	 * The index is kept in memory. The code on disk was generated from another state of it, for example by another
-	 * Gradle daemon. The changes that Gradle reports are relative to that other state, so they cannot be applied.
+	 * The index is kept in memory. When the code on disk was generated from another state of it, for example by another
+	 * Gradle daemon, the changes that Gradle reports cannot be applied. Other models on the model path can affect any
+	 * source, so everything is generated again then, too.
 	 */
-	private def rebuildFromScratch(GradleBuildRequest gradleRequest) {
-		gradleRequest.incremental = false
+	private def boolean generatedCodeMatches(GradleBuildRequest gradleRequest, List<HashCode> modelpath) {
+		indexVersions.get(gradleRequest.containerHandle) == gradleRequest.indexVersionOfGeneratedCode
+			&& modelpathOfGeneratedCode.get(gradleRequest.containerHandle) == modelpath
 	}
 
 	/**
-	 * Updates the index of the model path. A build that is not incremental has no list of the changed entries, so it
-	 * reads all of them.
+	 * Brings the index of the model path in line with the models on disk and returns the hashes of its entries, in the
+	 * order of the model path. Every entry is compared with the index, also when Gradle reports no change for it.
+	 * Another project may have indexed another version of an entry that both projects read.
 	 */
-	private def indexModelpath(GradleBuildRequest gradleRequest) {
+	private def List<HashCode> indexModelpath(GradleBuildRequest gradleRequest) {
 		if (gradleRequest.modelpathFileExtensions.empty) {
+			return emptyList
+		}
+		val registry = IResourceServiceProvider.Registry.INSTANCE
+		val hashes = <HashCode>newArrayList
+		for (location : gradleRequest.allModelpathEntries) {
+			val entry = new ModelpathEntry(location) [ uri |
+				gradleRequest.modelpathFileExtensions.contains(uri.fileExtension) && registry.getResourceServiceProvider(uri) !== null
+			]
+			indexIfChanged(entry, gradleRequest)
+			hashes += entry.hash
+		}
+		hashes
+	}
+
+	private def indexIfChanged(ModelpathEntry entry, GradleBuildRequest gradleRequest) {
+		val containerHandle = containerHandle(entry.location, gradleRequest)
+		if (modelpathHashes.get(containerHandle) == entry.hash) {
 			return
 		}
-		if (!gradleRequest.incremental) {
-			gradleRequest.dirtyModelpathEntries += gradleRequest.allModelpathEntries
-		}
-		gradleRequest.dirtyModelpathEntries.forEach [ modelpathEntry |
-			if (modelpathEntry.exists) {
-				indexIfChanged(modelpathEntry, gradleRequest)
-			} else {
-				forget(modelpathEntry, gradleRequest)
-			}
+		val request = new BuildRequest => [
+			indexOnly = true
+			/*
+			 * TODO incremental indexing
+			 * Only mark files as dirty that have changed in the entry,
+			 * detect the deleted ones and reuse the existing index chunk for unchanged ones.
+			 */
+			dirtyFiles += entry.models
+
+			val indexChunk = new ResourceDescriptionsData(emptyList)
+			val fileMappings = new Source2GeneratedMapping
+			state = new IndexState(indexChunk, fileMappings)
+			preparResourceSet(containerHandle, indexChunk, gradleRequest)
 		]
-	}
 
-	/**
-	 * An entry can stay on the model path after its file or folder was deleted.
-	 */
-	private def forget(File modelpathEntry, GradleBuildRequest gradleRequest) {
-		val containerHandle = containerHandle(modelpathEntry, gradleRequest)
-		index.removeContainer(containerHandle)
-		modelpathHashes.remove(containerHandle)
-	}
-
-	private def indexIfChanged(File modelpathEntry, GradleBuildRequest gradleRequest) {
-		val registry = IResourceServiceProvider.Registry.INSTANCE
-		val containerHandle = containerHandle(modelpathEntry, gradleRequest)
-		val models = new PathTraverser().findAllResourceUris(modelpathEntry.path) [ uri |
-			gradleRequest.modelpathFileExtensions.contains(uri.fileExtension) && registry.getResourceServiceProvider(uri) !== null
-		]
-		val hash = hash(modelpathEntry, models)
-		if (modelpathHashes.get(containerHandle) != hash) {
-			val request = new BuildRequest => [
-				indexOnly = true
-				/*
-				 * TODO incremental indexing
-				 * Only mark files as dirty that have changed in the entry,
-				 * detect the deleted ones and reuse the existing index chunk for unchanged ones.
-				 */
-				dirtyFiles += models
-
-				val indexChunk = new ResourceDescriptionsData(emptyList)
-				val fileMappings = new Source2GeneratedMapping
-				state = new IndexState(indexChunk, fileMappings)
-				preparResourceSet(containerHandle, indexChunk, gradleRequest)
-			]
-
-			val result = doBuild(request, gradleRequest)
-			val resultingIndex = result.indexState
-			index.setContainer(containerHandle, resultingIndex.resourceDescriptions)
-			modelpathHashes.put(containerHandle, hash)
-		}
+		val result = doBuild(request, gradleRequest)
+		val resultingIndex = result.indexState
+		index.setContainer(containerHandle, resultingIndex.resourceDescriptions)
+		modelpathHashes.put(containerHandle, entry.hash)
 	}
 
 	/**
@@ -171,22 +158,6 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 	 */
 	private def containerHandle(File modelpathEntry, GradleBuildRequest gradleRequest) {
 		modelpathEntry.path + "?" + gradleRequest.modelpathFileExtensions.sort.join(",")
-	}
-
-	/**
-	 * A folder is identified by the paths and contents of its models, an archive by its whole content.
-	 */
-	private def HashCode hash(File modelpathEntry, Iterable<URI> models) {
-		val hasher = Hashing.sha256.newHasher
-		if (modelpathEntry.isDirectory) {
-			models.map[toFileString].sort.forEach [ model |
-				hasher.putString(model, StandardCharsets.UTF_8)
-				Files.asByteSource(new File(model)).copyTo(Funnels.asOutputStream(hasher))
-			]
-		} else {
-			Files.asByteSource(modelpathEntry).copyTo(Funnels.asOutputStream(hasher))
-		}
-		hasher.hash
 	}
 
 	private def preparResourceSet(BuildRequest it, String containerHandle, ResourceDescriptionsData indexChunk, GradleBuildRequest gradleRequest) {
@@ -229,7 +200,7 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 	}
 
 	private def boolean needsCleanBuild(GradleBuildRequest request) {
-		!request.incremental || !request.dirtyModelpathEntries.isEmpty || index.getContainer(request.containerHandle) === null
+		!request.incremental || index.getContainer(request.containerHandle) === null
 	}
 
 	private def getJvmTypesLoader(GradleBuildRequest gradleRequest) {

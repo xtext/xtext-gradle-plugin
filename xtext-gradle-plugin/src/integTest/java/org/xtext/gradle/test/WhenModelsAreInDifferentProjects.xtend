@@ -147,6 +147,30 @@ class WhenModelsAreInDifferentProjects extends AbstractIntegrationTest {
 	}
 
 	@Test
+	def void aProjectSeesTheUpStreamModelsAfterAnotherProjectSawAnotherVersionOfThem() {
+		val otherDownStreamProject = createSubProject("otherDownStream")
+		otherDownStreamProject.buildFile = downStreamProject.buildFile.contentAsString
+		otherDownStreamProject.createFile('src/main/resources/Customer.dmodel', '''
+			package shop {
+				entity Customer {
+				}
+			}
+		''')
+		val originalOrder = order.contentAsString
+		build('generateXtext')
+
+		order.content = order.contentAsString.replace('Order', 'Purchase')
+		build(otherDownStreamProject.path + ':generateXtext')
+		order.content = originalOrder
+		downStreamProject.file('src/main/resources/OrderStatus.statemachine') << '''
+			state closed
+			end
+		'''
+
+		build(downStreamProject.path + ':generateXtext')
+	}
+
+	@Test
 	def void anUpStreamModelCannotBeReferredToAfterItWasRemoved() {
 		build('classes')
 

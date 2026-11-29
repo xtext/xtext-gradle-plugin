@@ -107,7 +107,8 @@ abstract class XtextGenerate extends DefaultTask {
 
 	/**
 	 * What the task reads from the model path: the files of the languages in its folders, and its archives as a whole.
-	 * Their order counts, because Xtext searches the model path in its order.
+	 * Their order counts, because Xtext searches the model path in its order. The builder compares the models with its
+	 * index itself. Other changes, like those to the classes in an archive, do not regenerate anything.
 	 */
 	@Classpath
 	@Incremental
@@ -247,15 +248,6 @@ abstract class XtextGenerate extends DefaultTask {
 				request.deletedFiles += file
 			} else {
 				request.dirtyFiles += file
-			}
-		]
-		val modelpathEntries = modelpath.files
-		inputs.getFileChanges(models).forEach [ change |
-			val modelpathEntry = modelpathEntries.findFirst[change.file.toPath.startsWith(toPath)]
-			if (modelpathEntry !== null) {
-				request.dirtyModelpathEntries += modelpathEntry
-			} else {
-				request.incremental = false
 			}
 		]
 	}

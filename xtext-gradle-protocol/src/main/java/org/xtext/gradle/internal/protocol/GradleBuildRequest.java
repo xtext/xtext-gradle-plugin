@@ -24,7 +24,6 @@ public class GradleBuildRequest {
 	private final Set<File> deletedFiles = Sets.newHashSet();
 	private final Set<File> allClasspathEntries = Sets.newHashSet();
 	private final List<File> allModelpathEntries = new ArrayList<>();
-	private final Set<File> dirtyModelpathEntries = Sets.newHashSet();
 	private final Set<String> modelpathFileExtensions = Sets.newHashSet();
 	private final Set<File> sourceFolders = Sets.newHashSet();
 	private final Map<String, GradleGeneratorConfig> generatorConfigsByLanguage = Maps.newHashMap();
@@ -78,10 +77,6 @@ public class GradleBuildRequest {
 	 */
 	public List<File> getAllModelpathEntries() {
 		return allModelpathEntries;
-	}
-
-	public Set<File> getDirtyModelpathEntries() {
-		return dirtyModelpathEntries;
 	}
 
 	/**
