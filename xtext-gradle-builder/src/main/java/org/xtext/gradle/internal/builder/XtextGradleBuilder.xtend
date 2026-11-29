@@ -64,7 +64,7 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 
 	override GradleBuildResponse build(GradleBuildRequest gradleRequest) {
 		val containerHandle = gradleRequest.containerHandle
-		val validator = new GradleValidatonCallback(gradleRequest.logger)
+		val validator = new GradleValidationCallback(gradleRequest.logger)
 		val response = new GradleBuildResponse
 
 		indexChangedClasspathEntries(gradleRequest)
@@ -91,7 +91,7 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 		val result = doBuild(request, gradleRequest)
 
 		if(!validator.isErrorFree) {
-			throw new GradleException("Xtext validation failed, see build log for details.")
+			throw new GradleException(validator.failureMessage)
 		}
 
 		val resultingIndex = result.indexState

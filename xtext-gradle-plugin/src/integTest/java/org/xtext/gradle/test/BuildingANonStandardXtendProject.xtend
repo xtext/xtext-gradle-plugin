@@ -79,7 +79,9 @@ class BuildingANonStandardXtendProject extends AbstractXtendIntegrationTest {
 
 		val result = buildAndFail('build')
 
-		assertTrue(result.output.contains('Constant condition is always true'))
+		assertTrue(result.output, Pattern.compile('HelloWorld\\.xtend:4:\\d+: error: Constant condition is always true').matcher(result.output).find)
+		assertTrue(result.output.contains('Xtext validation failed; see the errors below.'))
+		assertTrue(result.output.contains('1 error'))
 	}
 
 	@Test
