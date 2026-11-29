@@ -21,6 +21,7 @@ public class GradleBuildRequest {
 	private final Set<File> allFiles = Sets.newHashSet();
 	private final Set<File> dirtyFiles = Sets.newHashSet();
 	private final Set<File> allClasspathEntries = Sets.newHashSet();
+	private final List<File> annotationProcessorPath = new ArrayList<>();
 	private final List<File> allModelpathEntries = new ArrayList<>();
 	private final Set<String> modelpathFileExtensions = Sets.newHashSet();
 	private final Set<File> sourceFolders = Sets.newHashSet();
@@ -68,6 +69,13 @@ public class GradleBuildRequest {
 	 */
 	public Set<File> getAllClasspathEntries() {
 		return allClasspathEntries;
+	}
+
+	/**
+	 * The libraries with the active annotations that the files use, together with the libraries that these need to run.
+	 */
+	public List<File> getAnnotationProcessorPath() {
+		return annotationProcessorPath;
 	}
 
 	/**

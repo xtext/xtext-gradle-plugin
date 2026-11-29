@@ -451,6 +451,7 @@ class XtextBuilderPlugin implements Plugin<Project> {
 						options.release.convention(javaCompile.flatMap[options.release])
 						javaCompiler.convention(javaCompile.flatMap[it.javaCompiler])
 						classpath.from(project.provider[javaSourceSet.compileClasspath])
+						annotationProcessorPath.from(project.provider[javaSourceSet.annotationProcessorPath])
 						modelpath.from(modelsOnTheCompileClasspath(javaSourceSet))
 					]
 				]

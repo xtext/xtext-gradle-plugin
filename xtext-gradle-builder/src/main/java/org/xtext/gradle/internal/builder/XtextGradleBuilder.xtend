@@ -50,6 +50,7 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 	val sharedInjector = Guice.createInjector
 	val incrementalbuilder = sharedInjector.getInstance(IncrementalBuilder)
 	val debugInfoInstaller = sharedInjector.getInstance(DebugInfoInstaller)
+	val runsActiveAnnotations = class.classLoader.getResource("org/eclipse/xtend/core/macro/ProcessorInstanceForJvmTypeProvider.class") !== null
 
 	new(Set<String> setupNames, String encoding) throws Exception {
 		System.setProperty("org.eclipse.emf.common.util.ReferenceClearingQueue", "false")
@@ -205,7 +206,11 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 
 	private def preparResourceSet(BuildRequest it, String containerHandle, ResourceDescriptionsData indexChunk, GradleBuildRequest gradleRequest) {
 		resourceSet = sharedInjector.getInstance(XtextResourceSet) => [
-			classpathURIContext = gradleRequest.jvmTypesLoader
+			val jvmTypesLoader = gradleRequest.jvmTypesLoader
+			classpathURIContext = jvmTypesLoader
+			if (runsActiveAnnotations) {
+				AnnotationProcessorPath.attach(it, gradleRequest.annotationProcessorPath, jvmTypesLoader)
+			}
 			attachProjectConfig(gradleRequest)
 			attachGeneratorConfig(gradleRequest)
 			attachOutputConfig(gradleRequest)

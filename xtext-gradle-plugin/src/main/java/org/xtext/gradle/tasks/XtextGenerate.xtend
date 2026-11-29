@@ -100,6 +100,13 @@ abstract class XtextGenerate extends DefaultTask {
 	abstract def ConfigurableFileCollection getClasspath()
 
 	/**
+	 * The libraries with the active annotations that the sources use, together with the libraries that these need to
+	 * run. Xtend's own active annotations, like @Accessors, need nothing here.
+	 */
+	@Classpath
+	abstract def ConfigurableFileCollection getAnnotationProcessorPath()
+
+	/**
 	 * The folders and archives with the models that the sources can refer to. The task only reads it when one of the
 	 * languages uses the model path. Otherwise Gradle does not even build its models.
 	 */
@@ -202,6 +209,7 @@ abstract class XtextGenerate extends DefaultTask {
 			it.temporaryDir = this.temporaryDir
 			allFiles += sources.files
 			allClasspathEntries += classpath.files
+			it.annotationProcessorPath += this.annotationProcessorPath.files
 			it.modelpathFileExtensions += this.modelpathFileExtensions
 			if (!it.modelpathFileExtensions.empty) {
 				allModelpathEntries += modelpath.files

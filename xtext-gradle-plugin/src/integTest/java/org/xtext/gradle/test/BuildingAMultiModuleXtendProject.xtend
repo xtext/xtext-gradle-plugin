@@ -91,6 +91,7 @@ class BuildingAMultiModuleXtendProject extends AbstractXtendIntegrationTest {
 				}
 			}
 		'''
+		runActiveAnnotationsFromUpStreamProject
 		downStreamProject.file("src/main/java/Foo.xtend") << '''
 			@ReadingAnnotation class Foo {}
 		'''
@@ -98,6 +99,64 @@ class BuildingAMultiModuleXtendProject extends AbstractXtendIntegrationTest {
 			FOO!
 		'''
 		build('build')
+	}
+
+	@Test
+	def void activeAnnotationsOnlyRunFromTheAnnotationProcessorPath() {
+		createAddingAnnotation("first")
+		downStreamProject.file("src/main/java/Foo.xtend") << '''
+			@Adding class Foo {}
+		'''
+
+		val result = buildAndFail('build')
+
+		assertTrue(result.output.contains("AddingProcessor is on the classpath, but not on the annotation processor path."))
+	}
+
+	@Test
+	def void aChangeToAnActiveAnnotationRegeneratesTheCodeThatUsesIt() {
+		createAddingAnnotation("first")
+		runActiveAnnotationsFromUpStreamProject
+		downStreamProject.file("src/main/java/Foo.xtend") << '''
+			@Adding class Foo {}
+		'''
+		build('build')
+		val generated = downStreamProject.file("build/xtend/main/Foo.java")
+		assertTrue(generated.contentAsString.contains("first()"))
+
+		createAddingAnnotation("second")
+		build('build')
+
+		assertTrue(generated.contentAsString.contains("second()"))
+		assertFalse(generated.contentAsString.contains("first()"))
+	}
+
+	private def void createAddingAnnotation(String methodName) {
+		upStreamProject.file("src/main/java/Adding.xtend").content = '''
+			import org.eclipse.xtend.lib.macro.*
+			@Active(AddingProcessor)
+			annotation Adding {}
+		'''
+		upStreamProject.file("src/main/java/AddingProcessor.xtend").content = '''
+			import org.eclipse.xtend.lib.macro.*
+			import org.eclipse.xtend.lib.macro.declaration.*
+			class AddingProcessor extends AbstractClassProcessor {
+				override doTransform(MutableClassDeclaration annotatedClass, extension TransformationContext context) {
+					annotatedClass.addMethod('«methodName»') [
+						body = ['']
+					]
+				}
+			}
+		'''
+	}
+
+	private def void runActiveAnnotationsFromUpStreamProject() {
+		downStreamProject.buildFile << '''
+
+			dependencies {
+				annotationProcessor project('«upStreamProject.path»')
+			}
+		'''
 	}
 
 }
