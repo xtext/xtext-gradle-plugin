@@ -66,6 +66,7 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 		if (indexVersions.get(containerHandle) != gradleRequest.indexVersionOfGeneratedCode) {
 			rebuildFromScratch(gradleRequest)
 		}
+		forgetRemovedClasspathEntries(gradleRequest)
 		indexChangedClasspathEntries(gradleRequest)
 
 		val request = new BuildRequest => [
@@ -105,6 +106,17 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 	private def rebuildFromScratch(GradleBuildRequest gradleRequest) {
 		gradleRequest.incremental = false
 		gradleRequest.dirtyClasspathEntries += gradleRequest.allClasspathEntries
+	}
+
+	/**
+	 * A classpath entry can stay on the classpath after its file or folder was deleted.
+	 * Gradle only reports it as changed in an incremental build, so every build looks for such entries.
+	 */
+	private def forgetRemovedClasspathEntries(GradleBuildRequest gradleRequest) {
+		gradleRequest.allClasspathEntries.filter[!exists].forEach [ removedClasspathEntry |
+			index.removeContainer(removedClasspathEntry.path)
+			dependencyHashes.remove(removedClasspathEntry)
+		]
 	}
 
 	private def indexChangedClasspathEntries(GradleBuildRequest gradleRequest) {

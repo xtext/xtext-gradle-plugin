@@ -117,4 +117,24 @@ class WhenModelsAreInDifferentSourceSets extends AbstractIntegrationTest {
 
 		assertTrue(result.output.contains("Couldn't resolve reference to Entity 'shop.Order'"))
 	}
+
+	@Test
+	def void theLastMainModelCannotBeReferredToAfterItWasRemoved() {
+		build('testClasses')
+
+		order.delete
+		val result = buildAndFail('testClasses')
+
+		assertTrue(result.output.contains("Couldn't resolve reference to Entity 'shop.Order'"))
+	}
+
+	@Test
+	def void theLastMainModelCannotBeReferredToAfterItWasRemovedAndAllTasksRunAgain() {
+		build('testClasses')
+
+		order.delete
+		val result = buildAndFail('testClasses', '--rerun-tasks')
+
+		assertTrue(result.output.contains("Couldn't resolve reference to Entity 'shop.Order'"))
+	}
 }
