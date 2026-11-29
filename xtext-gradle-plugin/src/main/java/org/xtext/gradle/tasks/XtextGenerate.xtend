@@ -1,9 +1,7 @@
 package org.xtext.gradle.tasks;
 
-import com.google.common.io.Files
 import java.io.File
 import java.util.List
-import java.util.UUID
 import java.util.concurrent.Callable
 import org.eclipse.xtend.lib.annotations.FinalFieldsConstructor
 import org.gradle.api.Action
@@ -21,10 +19,10 @@ import org.gradle.api.tasks.Classpath
 import org.gradle.api.tasks.IgnoreEmptyDirectories
 import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.Internal
-import org.gradle.api.tasks.LocalState
 import org.gradle.api.tasks.Nested
 import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.OutputDirectories
+import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.services.ServiceReference
@@ -40,7 +38,6 @@ import org.xtext.gradle.internal.protocol.GradleGeneratorConfig
 import org.xtext.gradle.internal.protocol.GradleOutputConfig
 import org.xtext.gradle.internal.XtextBuilders
 
-import static java.nio.charset.StandardCharsets.UTF_8
 import static org.xtext.gradle.internal.FilesWithExtensions.*
 
 /**
@@ -58,7 +55,7 @@ abstract class XtextGenerate extends DefaultTask {
 	new() {
 		options.incremental.convention(true)
 		options.encoding.convention("UTF-8")
-		indexVersionFile.convention(project.layout.buildDirectory.file('''tmp/«name»/xtext-index-version'''))
+		indexFile.convention(project.layout.buildDirectory.file('''tmp/«name»/xtext-index'''))
 		languages.configureEach [ language |
 			language.qualifiedName.convention(language.setup.map[replace("StandaloneSetup", "")])
 			language.fileExtensions.convention(#{language.name})
@@ -139,11 +136,11 @@ abstract class XtextGenerate extends DefaultTask {
 	}
 
 	/**
-	 * Names the state of the Xtext index that the generated code was made from. The index is kept in the memory of
-	 * one Gradle daemon. When the daemon that runs this task does not have that state, everything is generated again.
+	 * The Xtext index of the sources and of the code generated from them. Each run of the task reads it, so that it
+	 * does not have to generate everything again.
 	 */
-	@LocalState
-	abstract def RegularFileProperty getIndexVersionFile()
+	@OutputFile
+	abstract def RegularFileProperty getIndexFile()
 
 	@InputFiles
 	@SkipWhenEmpty
@@ -168,14 +165,9 @@ abstract class XtextGenerate extends DefaultTask {
 		}
 		val request = createBuildRequest
 		addIncrementalInputs(request, inputs)
-		val indexVersionFile = indexVersionFile.get.asFile
-		request.indexVersionOfGeneratedCode = if (indexVersionFile.exists) Files.asCharSource(indexVersionFile, UTF_8).read
-		request.nextIndexVersion = UUID.randomUUID.toString
 		builders.get.withBuilder(languages.map[setup.get].toSet, options.encoding.get, xtextClasspath.files) [
 			build(request)
 		]
-		Files.createParentDirs(indexVersionFile)
-		Files.asCharSink(indexVersionFile, UTF_8).write(request.nextIndexVersion)
 	}
 
 	private def createBuildRequest() {
@@ -183,7 +175,7 @@ abstract class XtextGenerate extends DefaultTask {
 		new GradleBuildRequest => [
 			it.projectName = this.projectName
 			it.projectDir = this.projectDir
-			it.containerHandle = this.containerHandle
+			it.indexFile = this.indexFile.get.asFile
 			allFiles += sources.files
 			allClasspathEntries += classpath.files
 			it.modelpathFileExtensions += this.modelpathFileExtensions
@@ -218,10 +210,6 @@ abstract class XtextGenerate extends DefaultTask {
 			val entry = modelpath.filter(new IsEntry(modelpathEntry))
 			#[entry.filter(new IsArchive), withExtensions(entry.asFileTree, extensions)]
 		].flatten.toList
-	}
-
-	private def getContainerHandle() {
-		projectDir + ':' + name
 	}
 
 	private def toGeneratorConfig(LanguageSettings language) {

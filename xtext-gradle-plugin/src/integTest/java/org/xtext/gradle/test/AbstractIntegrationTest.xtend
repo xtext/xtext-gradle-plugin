@@ -98,6 +98,20 @@ abstract class AbstractIntegrationTest {
 		new OutputSnapshot(baseDir)
 	}
 
+	/**
+	 * Gradle starts another daemon for builds with other JVM arguments.
+	 */
+	def void inAnotherDaemon(()=>void work) {
+		val properties = file('gradle.properties')
+		val original = properties.contentAsString
+		properties.content = original + ' -Xmx600m'
+		try {
+			work.apply
+		} finally {
+			properties.content = original
+		}
+	}
+
 	def String getXtextVersion() {
 		XTEXT_VERSION
 	}

@@ -4,6 +4,7 @@ import com.google.common.hash.HashCode
 import com.google.inject.Guice
 import java.io.Closeable
 import java.io.File
+import java.io.IOException
 import java.util.List
 import java.util.Set
 import java.util.concurrent.ConcurrentHashMap
@@ -36,11 +37,14 @@ import static org.eclipse.xtext.util.UriUtil.createFolderURI
 class XtextGradleBuilder implements IncrementalXtextBuilder {
 	static val JAVA_LANGUAGE = "org.eclipse.xtext.java.Java"
 
+	/**
+	 * Names the part of the index that holds the sources of a build. Each build has its own copy of the index for this
+	 * part. So the name is the same for all of them.
+	 */
+	static val SOURCES = "sources"
+
 	val index = new GradleResourceDescriptions
 	val modelpathHashes = new ConcurrentHashMap<String, HashCode>
-	val modelpathOfGeneratedCode = new ConcurrentHashMap<String, List<HashCode>>
-	val generatedMappings = new ConcurrentHashMap<String, Source2GeneratedMapping>
-	val indexVersions = new ConcurrentHashMap<String, String>
 	val sharedInjector = Guice.createInjector
 	val incrementalbuilder = sharedInjector.getInstance(IncrementalBuilder)
 	val debugInfoInstaller = sharedInjector.getInstance(DebugInfoInstaller)
@@ -56,74 +60,77 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 	}
 
 	override void build(GradleBuildRequest gradleRequest) {
-		val containerHandle = gradleRequest.containerHandle
 		val validator = new GradleValidationCallback(gradleRequest.logger)
 
 		val modelpath = indexModelpath(gradleRequest)
-		if (!generatedCodeMatches(gradleRequest, modelpath)) {
-			gradleRequest.incremental = false
-		}
+		val stateOfGeneratedCode = if (gradleRequest.incremental) findStateOfGeneratedCode(gradleRequest, modelpath)
 
 		val request = new BuildRequest => [
 			baseDir = createFolderURI(gradleRequest.projectDir)
-			if(needsCleanBuild(gradleRequest)) {
+			if (stateOfGeneratedCode === null) {
 				dirtyFiles = gradleRequest.allFiles.map[URI.createFileURI(absolutePath)].toList
 				state = new IndexState
 			} else {
 				dirtyFiles = gradleRequest.dirtyFiles.map[URI.createFileURI(absolutePath)].toList
 				deletedFiles = gradleRequest.deletedFiles.map[URI.createFileURI(absolutePath)].toList
-				val indexChunk = index.getContainer(containerHandle)?.copy ?: new ResourceDescriptionsData(emptyList)
-				val fileMappings = generatedMappings.get(containerHandle)?.copy ?: new Source2GeneratedMapping
-				state = new IndexState(indexChunk, fileMappings)
+				state = stateOfGeneratedCode
 			}
 
 			afterValidate = validator
 
-			preparResourceSet(containerHandle, state.resourceDescriptions, gradleRequest)
+			preparResourceSet(SOURCES, state.resourceDescriptions, gradleRequest)
 		]
 
-		val result = doBuild(request, gradleRequest)
+		if (stateOfGeneratedCode === null) {
+			doClean(gradleRequest)
+		}
+		val result = doBuild(request)
 
 		if(!validator.isErrorFree) {
 			throw new GradleException(validator.failureMessage)
 		}
 
-		val resultingIndex = result.indexState
-		index.setContainer(containerHandle, resultingIndex.resourceDescriptions)
-		generatedMappings.put(containerHandle, resultingIndex.fileMappings)
-		indexVersions.put(containerHandle, gradleRequest.nextIndexVersion)
-		modelpathOfGeneratedCode.put(containerHandle, modelpath)
+		IndexFile.write(gradleRequest.indexFile, request.baseDir, modelpath, result.indexState)
 	}
 
 	/**
-	 * The index is kept in memory. When the code on disk was generated from another state of it, for example by another
-	 * Gradle daemon, the changes that Gradle reports cannot be applied. Other models on the model path can affect any
-	 * source, so everything is generated again then, too.
+	 * Reads the state of the index from the index file. That state matches the generated code on disk. The index is not
+	 * kept in memory. Otherwise the memory of a daemon would grow with the number of projects it builds. Returns null
+	 * when everything has to be generated again. That is the case when there is no usable index, or when the models on
+	 * the model path changed. A change of these models can affect every source.
 	 */
-	private def boolean generatedCodeMatches(GradleBuildRequest gradleRequest, List<HashCode> modelpath) {
-		indexVersions.get(gradleRequest.containerHandle) == gradleRequest.indexVersionOfGeneratedCode
-			&& modelpathOfGeneratedCode.get(gradleRequest.containerHandle) == modelpath
+	private def IndexState findStateOfGeneratedCode(GradleBuildRequest gradleRequest, List<ModelpathEntry> modelpath) {
+		try {
+			val header = IndexFile.readHeader(gradleRequest.indexFile)
+			if (header === null || header.modelpath != modelpath.map[hash].toSet.toList) {
+				return null
+			}
+			IndexFile.read(gradleRequest.indexFile, createFolderURI(gradleRequest.projectDir), modelpath)
+		} catch (IOException e) {
+			gradleRequest.logger.info("Generating everything again, because the index could not be read.", e)
+			null
+		}
 	}
 
 	/**
-	 * Brings the index of the model path in line with the models on disk and returns the hashes of its entries, in the
-	 * order of the model path. Every entry is compared with the index, also when Gradle reports no change for it.
-	 * Another project may have indexed another version of an entry that both projects read.
+	 * Updates the index of the model path to match the models on disk.
+	 * It compares every entry with the index, also when Gradle reports no change for it. Another project may have
+	 * indexed another version of an entry that both projects read.
 	 */
-	private def List<HashCode> indexModelpath(GradleBuildRequest gradleRequest) {
+	private def List<ModelpathEntry> indexModelpath(GradleBuildRequest gradleRequest) {
 		if (gradleRequest.modelpathFileExtensions.empty) {
 			return emptyList
 		}
 		val registry = IResourceServiceProvider.Registry.INSTANCE
-		val hashes = <HashCode>newArrayList
+		val modelpath = <ModelpathEntry>newArrayList
 		for (location : gradleRequest.allModelpathEntries) {
 			val entry = new ModelpathEntry(location) [ uri |
 				gradleRequest.modelpathFileExtensions.contains(uri.fileExtension) && registry.getResourceServiceProvider(uri) !== null
 			]
 			indexIfChanged(entry, gradleRequest)
-			hashes += entry.hash
+			modelpath += entry
 		}
-		hashes
+		modelpath
 	}
 
 	private def indexIfChanged(ModelpathEntry entry, GradleBuildRequest gradleRequest) {
@@ -146,7 +153,7 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 			preparResourceSet(containerHandle, indexChunk, gradleRequest)
 		]
 
-		val result = doBuild(request, gradleRequest)
+		val result = doBuild(request)
 		val resultingIndex = result.indexState
 		index.setContainer(containerHandle, resultingIndex.resourceDescriptions)
 		modelpathHashes.put(containerHandle, entry.hash)
@@ -174,15 +181,12 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 		]
 	}
 
-	private def doBuild(BuildRequest request, GradleBuildRequest gradleRequest) {
+	private def doBuild(BuildRequest request) {
 		try {
 			val registry = IResourceServiceProvider.Registry.INSTANCE
-			if(needsCleanBuild(gradleRequest)) {
-				doClean(gradleRequest)
-			}
 			incrementalbuilder.build(request, [uri|registry.getResourceServiceProvider(uri)])
 		} finally {
-			cleanup(gradleRequest, request)
+			cleanup(request)
 		}
 	}
 
@@ -199,24 +203,16 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 		file.delete
 	}
 
-	private def boolean needsCleanBuild(GradleBuildRequest request) {
-		!request.incremental || index.getContainer(request.containerHandle) === null
-	}
-
 	private def getJvmTypesLoader(GradleBuildRequest gradleRequest) {
 		new NonCachingURLClassLoader(gradleRequest.allClasspathEntries.map[toURI.toURL],
 			JdkClasses.of(gradleRequest.javaHome, gradleRequest.javaRelease))
 	}
 
-	private def cleanup(GradleBuildRequest gradleRequest, BuildRequest request) {
+	private def cleanup(BuildRequest request) {
 		val resourceSet = request.resourceSet
 		val jvmTypesLoader = resourceSet.classpathURIContext
 		if(jvmTypesLoader instanceof Closeable) {
-			try {
-				jvmTypesLoader.close
-			} catch(Exception e) {
-				gradleRequest.logger.debug("Couldn't close jvm types classloader", e)
-			}
+			jvmTypesLoader.close
 		}
 		resourceSet.resources.clear
 		resourceSet.eAdapters.clear

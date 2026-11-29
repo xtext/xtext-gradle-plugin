@@ -18,14 +18,38 @@ class WhenAnotherDaemonBuildsInBetween extends AbstractXtendIntegrationTest {
 		build('build')
 	}
 
-	private def void inAnotherDaemon(()=>void work) {
-		val properties = file('gradle.properties')
-		val original = properties.contentAsString
-		properties.content = original + ' -Xmx600m'
-		try {
-			work.apply
-		} finally {
-			properties.content = original
-		}
+	@Test
+	def void eachDaemonOnlyGeneratesWhatIsAffected() {
+		val upStream = createFile('src/main/java/UpStream.xtend', 'class UpStream {}')
+		val downStream = createFile('src/main/java/DownStream.xtend', 'class DownStream extends UpStream {}')
+		createFile('src/main/java/Unrelated.xtend', 'class Unrelated {}')
+		build('build')
+
+		inAnotherDaemon [
+			val snapshot = snapshot(projectDir)
+			upStream.content = 'class UpStream { def void foo() {} }'
+			build('build')
+			snapshot.assertChangedClasses('UpStream', 'DownStream')
+		]
+
+		val snapshot = snapshot(projectDir)
+		downStream.content = 'class DownStream extends UpStream { def void bar() { foo } }'
+		build('build')
+		snapshot.assertChangedClasses('DownStream')
+	}
+
+	@Test
+	def void aFileThatTheOtherDaemonDeletedLosesItsGeneratedCode() {
+		val removed = createFile('src/main/java/Removed.xtend', 'class Removed {}')
+		createFile('src/main/java/Kept.xtend', 'class Kept {}')
+		build('build')
+
+		inAnotherDaemon [
+			removed.delete
+			build('build')
+		]
+
+		file('build/xtend/main/Removed.java').shouldNotExist
+		file('build/xtend/main/Kept.java').shouldExist
 	}
 }

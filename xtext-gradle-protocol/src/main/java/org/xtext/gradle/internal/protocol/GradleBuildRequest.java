@@ -13,12 +13,10 @@ import com.google.common.collect.Sets;
 
 public class GradleBuildRequest {
 	private Logger logger;
-	private String containerHandle;
 	private File projectDir;
 	private String projectName;
 	private boolean incremental;
-	private String indexVersionOfGeneratedCode;
-	private String nextIndexVersion;
+	private File indexFile;
 	private final Set<File> allFiles = Sets.newHashSet();
 	private final Set<File> dirtyFiles = Sets.newHashSet();
 	private final Set<File> deletedFiles = Sets.newHashSet();
@@ -40,25 +38,14 @@ public class GradleBuildRequest {
 	}
 
 	/**
-	 * Names the state of the index that the code on disk was generated from. It is null when that is not known.
+	 * Where the index of the files and of the code generated from them is kept between builds.
 	 */
-	public String getIndexVersionOfGeneratedCode() {
-		return indexVersionOfGeneratedCode;
+	public File getIndexFile() {
+		return indexFile;
 	}
 
-	public void setIndexVersionOfGeneratedCode(String indexVersionOfGeneratedCode) {
-		this.indexVersionOfGeneratedCode = indexVersionOfGeneratedCode;
-	}
-
-	/**
-	 * The name that the state of the index gets when this build succeeds.
-	 */
-	public String getNextIndexVersion() {
-		return nextIndexVersion;
-	}
-
-	public void setNextIndexVersion(String nextIndexVersion) {
-		this.nextIndexVersion = nextIndexVersion;
+	public void setIndexFile(File indexFile) {
+		this.indexFile = indexFile;
 	}
 
 	public Set<File> getAllFiles() {
@@ -120,14 +107,6 @@ public class GradleBuildRequest {
 
 	public void setJavaRelease(Integer javaRelease) {
 		this.javaRelease = javaRelease;
-	}
-
-	public String getContainerHandle() {
-		return containerHandle;
-	}
-
-	public void setContainerHandle(String containerHandle) {
-		this.containerHandle = containerHandle;
 	}
 
 	public File getProjectDir() {

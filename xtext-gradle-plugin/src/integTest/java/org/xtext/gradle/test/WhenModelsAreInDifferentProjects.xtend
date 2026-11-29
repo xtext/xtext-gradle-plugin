@@ -171,6 +171,27 @@ class WhenModelsAreInDifferentProjects extends AbstractIntegrationTest {
 	}
 
 	@Test
+	def void anotherDaemonOnlyGeneratesTheDownStreamModelsThatChanged() {
+		downStreamProject.createFile('src/main/resources/OrderPayment.statemachine', '''
+			statemachine shop.OrderPayment for shop.Order
+
+			state unpaid
+			end
+		''')
+		build('generateXtext')
+
+		inAnotherDaemon [
+			val snapshot = snapshot(downStreamProject.projectDir)
+			downStreamProject.file('src/main/resources/OrderStatus.statemachine') << '''
+				state closed
+				end
+			'''
+			build('generateXtext')
+			snapshot.assertChangedClasses('OrderStatus')
+		]
+	}
+
+	@Test
 	def void anUpStreamModelCannotBeReferredToAfterItWasRemoved() {
 		build('classes')
 

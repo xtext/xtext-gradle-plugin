@@ -1,0 +1,570 @@
+package org.xtext.gradle.internal.builder;
+
+import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.eclipse.emf.common.util.URI;
+import org.eclipse.emf.ecore.EClass;
+import org.eclipse.emf.ecore.EClassifier;
+import org.eclipse.emf.ecore.EPackage;
+import org.eclipse.emf.ecore.EReference;
+import org.eclipse.emf.ecore.EStructuralFeature;
+import org.eclipse.xtext.build.IndexState;
+import org.eclipse.xtext.build.Source2GeneratedMapping;
+import org.eclipse.xtext.naming.QualifiedName;
+import org.eclipse.xtext.resource.IEObjectDescription;
+import org.eclipse.xtext.resource.IReferenceDescription;
+import org.eclipse.xtext.resource.IResourceDescription;
+import org.eclipse.xtext.resource.impl.ResourceDescriptionsData;
+import org.eclipse.xtext.resource.persistence.SerializableEObjectDescription;
+import org.eclipse.xtext.resource.persistence.SerializableReferenceDescription;
+import org.eclipse.xtext.resource.persistence.SerializableResourceDescription;
+
+import com.google.common.collect.Lists;
+import com.google.common.hash.HashCode;
+
+/**
+ * The index of the sources of a generator task and the files generated from them, as it is stored on disk.
+ * <p>
+ * The file has no absolute paths, so that it can be read in another location. A location on the model path is stored
+ * as the hash of its entry and the path within that entry. Other files are stored relative to the project directory.
+ * A string that occurs more than once is written once and referred to by its number afterwards. The same is done for
+ * folders and qualified names. A new one of those is written as a reference to its parent and its last segment, since
+ * many of them share their parents.
+ */
+public class IndexFile {
+	private static final int FORMAT = 1;
+
+	private static final int NO_URI = 0;
+	private static final int IN_PROJECT = 1;
+	private static final int ELSEWHERE = 2;
+	private static final int ON_MODELPATH = 3;
+
+	/**
+	 * What an index was built from: the hashes of the model path entries, in the order of the model path. Entries with
+	 * the same models are listed once.
+	 */
+	public static class Header {
+		private final List<HashCode> modelpath;
+
+		private Header(List<HashCode> modelpath) {
+			this.modelpath = modelpath;
+		}
+
+		public List<HashCode> getModelpath() {
+			return modelpath;
+		}
+	}
+
+	/**
+	 * Returns null when there is no index file or when it has another format.
+	 */
+	public static Header readHeader(File file) throws IOException {
+		if (!file.isFile()) {
+			return null;
+		}
+		try (Reader reader = new Reader(file, null, null)) {
+			return reader.readHeader();
+		} catch (RuntimeException e) {
+			throw new IOException("The index is damaged", e);
+		}
+	}
+
+	public static IndexState read(File file, URI projectDir, List<ModelpathEntry> modelpath) throws IOException {
+		try (Reader reader = new Reader(file, projectDir, modelpath)) {
+			Header header = reader.readHeader();
+			if (header == null) {
+				throw new IOException("The index has another format");
+			}
+			reader.useModelpath(header.modelpath);
+			return reader.readIndexState();
+		} catch (RuntimeException e) {
+			throw new IOException("The index is damaged", e);
+		}
+	}
+
+	public static void write(File file, URI projectDir, List<ModelpathEntry> modelpath, IndexState state)
+			throws IOException {
+		file.getParentFile().mkdirs();
+		try (Writer writer = new Writer(file, projectDir, modelpath)) {
+			writer.writeHeader();
+			writer.writeIndexState(state);
+		}
+	}
+
+	/**
+	 * Where a file is, independent of the location of the project.
+	 */
+	private static class Location {
+		final int kind;
+		final String folder;
+		final String name;
+
+		Location(int kind, String path) {
+			this.kind = kind;
+			int nameStart = path.lastIndexOf('/') + 1;
+			this.folder = path.substring(0, nameStart);
+			this.name = path.substring(nameStart);
+		}
+	}
+
+	private record LocationKey(int kind, int folder, int name) {
+	}
+
+	private static class Writer implements AutoCloseable {
+		private final DataOutputStream out;
+		private final URI projectDir;
+		private final String projectDirPrefix;
+		private final List<ModelpathEntry> modelpath;
+		private final List<HashCode> modelpathHashes = new ArrayList<>();
+		private final Map<String, Integer> strings = new HashMap<>(1 << 14);
+		private final Map<QualifiedName, Integer> qualifiedNames = new HashMap<>(1 << 14);
+		private final Map<String, Integer> folders = new HashMap<>(1 << 12);
+		private final Map<URI, Location> locations = new HashMap<>(1 << 12);
+
+		Writer(File file, URI projectDir, List<ModelpathEntry> modelpath) throws IOException {
+			this.out = new DataOutputStream(new BufferedOutputStream(new FileOutputStream(file), 1 << 16));
+			this.projectDir = projectDir;
+			this.projectDirPrefix = projectDir.toString();
+			this.modelpath = modelpath;
+			for (ModelpathEntry entry : modelpath) {
+				if (!modelpathHashes.contains(entry.getHash())) {
+					modelpathHashes.add(entry.getHash());
+				}
+			}
+		}
+
+		void writeHeader() throws IOException {
+			writeNumber(FORMAT);
+			writeNumber(modelpathHashes.size());
+			for (HashCode hash : modelpathHashes) {
+				byte[] bytes = hash.asBytes();
+				writeNumber(bytes.length);
+				out.write(bytes);
+			}
+		}
+
+		void writeIndexState(IndexState state) throws IOException {
+			List<IResourceDescription> descriptions = Lists.newArrayList(state.getResourceDescriptions().getAllResourceDescriptions());
+			writeNumber(descriptions.size());
+			for (IResourceDescription description : descriptions) {
+				writeResourceDescription(description);
+			}
+			Source2GeneratedMapping fileMappings = state.getFileMappings();
+			List<URI> generatedFiles = fileMappings.getAllGenerated();
+			writeNumber(generatedFiles.size());
+			for (URI generated : generatedFiles) {
+				writeURI(generated);
+				writeString(fileMappings.getOutputConfigName(generated));
+				List<URI> sources = fileMappings.getSource(generated);
+				writeNumber(sources.size());
+				for (URI source : sources) {
+					writeURI(source);
+				}
+			}
+		}
+
+		private void writeResourceDescription(IResourceDescription description) throws IOException {
+			writeURI(description.getURI());
+			List<IEObjectDescription> exportedObjects = Lists.newArrayList(description.getExportedObjects());
+			writeNumber(exportedObjects.size());
+			for (IEObjectDescription exported : exportedObjects) {
+				writeURI(exported.getEObjectURI());
+				writeEClass(exported.getEClass());
+				writeQualifiedName(exported.getQualifiedName());
+				String[] userDataKeys = exported.getUserDataKeys();
+				writeNumber(userDataKeys.length);
+				for (String key : userDataKeys) {
+					writeString(key);
+					writeString(exported.getUserData(key));
+				}
+			}
+			List<IReferenceDescription> references = Lists.newArrayList(description.getReferenceDescriptions());
+			writeNumber(references.size());
+			for (IReferenceDescription reference : references) {
+				writeURI(reference.getSourceEObjectUri());
+				writeURI(reference.getTargetEObjectUri());
+				writeURI(reference.getContainerEObjectURI());
+				writeEReference(reference.getEReference());
+				writeNumber(reference.getIndexInList() + 1);
+			}
+			List<QualifiedName> importedNames = Lists.newArrayList(description.getImportedNames());
+			writeNumber(importedNames.size());
+			for (QualifiedName importedName : importedNames) {
+				writeQualifiedName(importedName);
+			}
+		}
+
+		private void writeURI(URI uri) throws IOException {
+			if (uri == null) {
+				writeNumber(NO_URI);
+				return;
+			}
+			Location location = locations.computeIfAbsent(uri.trimFragment(), this::encode);
+			writeNumber(location.kind);
+			writeFolder(location.folder);
+			writeString(location.name);
+			writeString(uri.fragment());
+		}
+
+		private Location encode(URI location) {
+			String string = location.toString();
+			ModelpathEntry entry = findModelpathEntry(string);
+			if (entry != null) {
+				int kind = ON_MODELPATH + modelpathHashes.indexOf(entry.getHash());
+				return new Location(kind, string.substring(entry.getBaseURI().toString().length()));
+			}
+			if (string.startsWith(projectDirPrefix)) {
+				return new Location(IN_PROJECT, string.substring(projectDirPrefix.length()));
+			}
+			if (location.isFile()) {
+				return new Location(IN_PROJECT, location.deresolve(projectDir, true, true, false).toString());
+			}
+			return new Location(ELSEWHERE, string);
+		}
+
+		private ModelpathEntry findModelpathEntry(String location) {
+			ModelpathEntry found = null;
+			for (ModelpathEntry entry : modelpath) {
+				String base = entry.getBaseURI().toString();
+				if (location.startsWith(base) && (found == null || base.length() > found.getBaseURI().toString().length())) {
+					found = entry;
+				}
+			}
+			return found;
+		}
+
+		private void writeEClass(EClass eClass) throws IOException {
+			writeString(eClass.getEPackage().getNsURI());
+			writeString(eClass.getName());
+		}
+
+		private void writeEReference(EReference eReference) throws IOException {
+			writeEClass(eReference.getEContainingClass());
+			writeString(eReference.getName());
+		}
+
+		/**
+		 * Writes 0 for the empty name. Writes the number of a name that was written before as an even number. Writes 1
+		 * for a new name, followed by its parent and its last segment.
+		 */
+		private void writeQualifiedName(QualifiedName name) throws IOException {
+			if (name.isEmpty()) {
+				writeNumber(0);
+				return;
+			}
+			Integer known = qualifiedNames.get(name);
+			if (known != null) {
+				writeNumber((known + 1) << 1);
+				return;
+			}
+			writeNumber(1);
+			writeQualifiedName(name.skipLast(1));
+			writeString(name.getLastSegment());
+			qualifiedNames.put(name, qualifiedNames.size());
+		}
+
+		/**
+		 * Writes 0 for the root folder. Writes the number of a folder that was written before as an even number. Writes
+		 * 1 for a new folder, followed by its parent and its own name.
+		 */
+		private void writeFolder(String folder) throws IOException {
+			if (folder.isEmpty()) {
+				writeNumber(0);
+				return;
+			}
+			Integer known = folders.get(folder);
+			if (known != null) {
+				writeNumber((known + 1) << 1);
+				return;
+			}
+			int nameStart = folder.lastIndexOf('/', folder.length() - 2) + 1;
+			writeNumber(1);
+			writeFolder(folder.substring(0, nameStart));
+			writeString(folder.substring(nameStart));
+			folders.put(folder, folders.size());
+		}
+
+		/**
+		 * Writes 0 for null. Writes the number of a string that was written before as an even number. Writes the length
+		 * of a new string as an odd number, followed by the string.
+		 */
+		private void writeString(String string) throws IOException {
+			if (string == null) {
+				writeNumber(0);
+				return;
+			}
+			Integer known = strings.get(string);
+			if (known != null) {
+				writeNumber((known + 1) << 1);
+				return;
+			}
+			strings.put(string, strings.size());
+			byte[] bytes = string.getBytes(StandardCharsets.UTF_8);
+			writeNumber((bytes.length << 1) | 1);
+			out.write(bytes);
+		}
+
+		/**
+		 * Writes a number that is not negative in as few bytes as possible, seven bits per byte.
+		 */
+		private void writeNumber(int number) throws IOException {
+			while ((number & ~0x7F) != 0) {
+				out.writeByte((number & 0x7F) | 0x80);
+				number >>>= 7;
+			}
+			out.writeByte(number);
+		}
+
+		@Override
+		public void close() throws IOException {
+			out.close();
+		}
+	}
+
+	private static class Reader implements AutoCloseable {
+		private final DataInputStream in;
+		private final URI projectDir;
+		private final List<ModelpathEntry> modelpath;
+		private final List<URI> modelpathBases = new ArrayList<>();
+		private final List<String> strings = new ArrayList<>(1 << 14);
+		private final List<QualifiedName> qualifiedNames = new ArrayList<>(1 << 14);
+		private final List<String> folders = new ArrayList<>(1 << 12);
+		private final Map<LocationKey, URI> locations = new HashMap<>(1 << 12);
+		private final Map<Long, EClass> eClasses = new HashMap<>();
+
+		Reader(File file, URI projectDir, List<ModelpathEntry> modelpath) throws IOException {
+			this.in = new DataInputStream(new BufferedInputStream(new FileInputStream(file), 1 << 16));
+			this.projectDir = projectDir;
+			this.modelpath = modelpath;
+		}
+
+		Header readHeader() throws IOException {
+			if (readNumber() != FORMAT) {
+				return null;
+			}
+			int modelpathSize = readNumber();
+			List<HashCode> modelpathHashes = new ArrayList<>(modelpathSize);
+			for (int i = 0; i < modelpathSize; i++) {
+				byte[] bytes = new byte[readNumber()];
+				in.readFully(bytes);
+				modelpathHashes.add(HashCode.fromBytes(bytes));
+			}
+			return new Header(modelpathHashes);
+		}
+
+		void useModelpath(List<HashCode> modelpathHashes) throws IOException {
+			for (HashCode hash : modelpathHashes) {
+				ModelpathEntry entry = modelpath.stream().filter(it -> it.getHash().equals(hash)).findFirst().orElse(null);
+				if (entry == null) {
+					throw new IOException("The index was built from other models on the model path");
+				}
+				modelpathBases.add(entry.getBaseURI());
+			}
+		}
+
+		IndexState readIndexState() throws IOException {
+			int descriptionCount = readNumber();
+			List<IResourceDescription> descriptions = new ArrayList<>(descriptionCount);
+			for (int i = 0; i < descriptionCount; i++) {
+				descriptions.add(readResourceDescription());
+			}
+			Source2GeneratedMapping fileMappings = new Source2GeneratedMapping();
+			int generatedCount = readNumber();
+			for (int i = 0; i < generatedCount; i++) {
+				URI generated = readURI();
+				String outputConfigName = readString();
+				int sourceCount = readNumber();
+				for (int j = 0; j < sourceCount; j++) {
+					fileMappings.addSource2Generated(readURI(), generated, outputConfigName);
+				}
+			}
+			return new IndexState(new ResourceDescriptionsData(descriptions), fileMappings);
+		}
+
+		private IResourceDescription readResourceDescription() throws IOException {
+			SerializableResourceDescription description = new SerializableResourceDescription();
+			description.setURI(readURI());
+			int exportedCount = readNumber();
+			List<SerializableEObjectDescription> exportedObjects = new ArrayList<>(exportedCount);
+			for (int i = 0; i < exportedCount; i++) {
+				SerializableEObjectDescription exported = new SerializableEObjectDescription();
+				exported.setEObjectURI(readURI());
+				exported.setEClass(readEClass());
+				exported.setQualifiedName(readQualifiedName());
+				int userDataCount = readNumber();
+				HashMap<String, String> userData = new HashMap<>(userDataCount);
+				for (int j = 0; j < userDataCount; j++) {
+					userData.put(readString(), readString());
+				}
+				exported.setUserData(userData);
+				exportedObjects.add(exported);
+			}
+			description.setDescriptions(exportedObjects);
+			int referenceCount = readNumber();
+			List<SerializableReferenceDescription> references = new ArrayList<>(referenceCount);
+			for (int i = 0; i < referenceCount; i++) {
+				SerializableReferenceDescription reference = new SerializableReferenceDescription();
+				reference.setSourceEObjectUri(readURI());
+				reference.setTargetEObjectUri(readURI());
+				reference.setContainerEObjectURI(readURI());
+				reference.setEReference(readEReference());
+				reference.setIndexInList(readNumber() - 1);
+				references.add(reference);
+			}
+			description.setReferences(references);
+			int importedCount = readNumber();
+			List<QualifiedName> importedNames = new ArrayList<>(importedCount);
+			for (int i = 0; i < importedCount; i++) {
+				importedNames.add(readQualifiedName());
+			}
+			description.setImportedNames(importedNames);
+			return description;
+		}
+
+		private URI readURI() throws IOException {
+			int kind = readNumber();
+			if (kind == NO_URI) {
+				return null;
+			}
+			int folder = readFolderId();
+			int name = readStringId();
+			URI location = locations.computeIfAbsent(new LocationKey(kind, folder, name),
+					key -> decode(key.kind(), folder(key.folder()) + strings.get(key.name())));
+			String fragment = readString();
+			return fragment == null ? location : location.appendFragment(fragment);
+		}
+
+		private URI decode(int kind, String path) {
+			if (kind == IN_PROJECT) {
+				return relativeURI(path).resolve(projectDir);
+			}
+			if (kind == ELSEWHERE) {
+				return URI.createURI(path);
+			}
+			return URI.createURI(modelpathBases.get(kind - ON_MODELPATH).toString() + path);
+		}
+
+		/**
+		 * Makes a URI from a path in the project without parsing the path. Otherwise a colon in the name of a folder
+		 * would make that folder the scheme of the URI.
+		 */
+		private static URI relativeURI(String path) {
+			return URI.createHierarchicalURI(path.split("/", -1), null, null);
+		}
+
+		private EClass readEClass() throws IOException {
+			int nsURI = readStringId();
+			int name = readStringId();
+			long key = ((long) nsURI << 32) | (name & 0xFFFFFFFFL);
+			EClass eClass = eClasses.get(key);
+			if (eClass == null) {
+				eClass = findEClass(strings.get(nsURI), strings.get(name));
+				eClasses.put(key, eClass);
+			}
+			return eClass;
+		}
+
+		private EClass findEClass(String nsURI, String name) throws IOException {
+			EPackage ePackage = EPackage.Registry.INSTANCE.getEPackage(nsURI);
+			EClassifier eClass = ePackage == null ? null : ePackage.getEClassifier(name);
+			if (!(eClass instanceof EClass)) {
+				throw new IOException("The index refers to the unknown class " + name + " of " + nsURI);
+			}
+			return (EClass) eClass;
+		}
+
+		private EReference readEReference() throws IOException {
+			EClass eClass = readEClass();
+			String name = readString();
+			EStructuralFeature eReference = eClass.getEStructuralFeature(name);
+			if (!(eReference instanceof EReference)) {
+				throw new IOException("The index refers to the unknown reference " + name + " of " + eClass.getName());
+			}
+			return (EReference) eReference;
+		}
+
+		private QualifiedName readQualifiedName() throws IOException {
+			int code = readNumber();
+			if (code == 0) {
+				return QualifiedName.EMPTY;
+			}
+			if ((code & 1) == 0) {
+				return qualifiedNames.get((code >>> 1) - 1);
+			}
+			QualifiedName name = readQualifiedName().append(readString());
+			qualifiedNames.add(name);
+			return name;
+		}
+
+		/**
+		 * Returns the number of the folder, or -1 for the root folder.
+		 */
+		private int readFolderId() throws IOException {
+			int code = readNumber();
+			if (code == 0) {
+				return -1;
+			}
+			if ((code & 1) == 0) {
+				return (code >>> 1) - 1;
+			}
+			String parent = folder(readFolderId());
+			folders.add(parent + readString());
+			return folders.size() - 1;
+		}
+
+		private String folder(int id) {
+			return id < 0 ? "" : folders.get(id);
+		}
+
+		private String readString() throws IOException {
+			int id = readStringId();
+			return id < 0 ? null : strings.get(id);
+		}
+
+		/**
+		 * Returns the number of the string, or -1 for null.
+		 */
+		private int readStringId() throws IOException {
+			int code = readNumber();
+			if (code == 0) {
+				return -1;
+			}
+			if ((code & 1) == 0) {
+				return (code >>> 1) - 1;
+			}
+			byte[] bytes = new byte[code >>> 1];
+			in.readFully(bytes);
+			strings.add(new String(bytes, StandardCharsets.UTF_8));
+			return strings.size() - 1;
+		}
+
+		private int readNumber() throws IOException {
+			int number = 0;
+			for (int shift = 0; shift < 32; shift += 7) {
+				int b = in.readUnsignedByte();
+				number |= (b & 0x7F) << shift;
+				if ((b & 0x80) == 0) {
+					return number;
+				}
+			}
+			throw new IOException("The index is damaged");
+		}
+
+		@Override
+		public void close() throws IOException {
+			in.close();
+		}
+	}
+}
