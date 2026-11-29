@@ -24,6 +24,8 @@ public class GradleBuildRequest {
 	private final Map<String, GradleGeneratorConfig> generatorConfigsByLanguage = Maps.newHashMap();
 	private final Map<String, Map<String, String>> preferencesByLanguage = Maps.newHashMap();
 	private File classesDir;
+	private File javaHome;
+	private Integer javaRelease;
 
 	public boolean isIncremental() {
 		return incremental;
@@ -63,6 +65,30 @@ public class GradleBuildRequest {
 
 	public void setClassesDir(File classesDir) {
 		this.classesDir = classesDir;
+	}
+
+	/**
+	 * The JDK whose classes the files can refer to, like the Java compiler of the generated code. Without it, these are
+	 * the classes of the JDK that runs the build.
+	 */
+	public File getJavaHome() {
+		return javaHome;
+	}
+
+	public void setJavaHome(File javaHome) {
+		this.javaHome = javaHome;
+	}
+
+	/**
+	 * The older release of the Java platform whose classes the files can refer to instead of those of the JDK, like the
+	 * release option of the Java compiler.
+	 */
+	public Integer getJavaRelease() {
+		return javaRelease;
+	}
+
+	public void setJavaRelease(Integer javaRelease) {
+		this.javaRelease = javaRelease;
 	}
 
 	public String getContainerHandle() {

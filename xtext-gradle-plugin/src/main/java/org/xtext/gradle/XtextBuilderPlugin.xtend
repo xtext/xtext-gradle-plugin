@@ -263,6 +263,8 @@ class XtextBuilderPlugin implements Plugin<Project> {
 					]
 					generatorTask.configure [
 						options.encoding.convention(project.provider[javaCompile.get.options.encoding ?: "UTF-8"])
+						options.release.convention(javaCompile.flatMap[options.release])
+						javaCompiler.convention(javaCompile.flatMap[it.javaCompiler])
 						classpath.from(project.provider[javaSourceSet.compileClasspath])
 					]
 				]

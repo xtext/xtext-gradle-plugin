@@ -13,6 +13,7 @@ import org.gradle.api.tasks.IgnoreEmptyDirectories
 import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.Nested
+import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.OutputDirectories
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
@@ -21,6 +22,7 @@ import org.gradle.api.tasks.TaskAction
 import org.gradle.work.ChangeType
 import org.gradle.work.DisableCachingByDefault
 import org.gradle.work.Incremental
+import org.gradle.jvm.toolchain.JavaCompiler
 import org.gradle.work.InputChanges
 import org.xtext.gradle.internal.protocol.GradleBuildRequest
 import org.xtext.gradle.internal.protocol.GradleGeneratorConfig
@@ -86,6 +88,15 @@ abstract class XtextGenerate extends DefaultTask {
 	@Classpath
 	abstract def ConfigurableFileCollection getXtextClasspath()
 
+	/**
+	 * The Java compiler that compiles the generated code. The files can refer to the classes of its JDK, as the compiler
+	 * does. Without it, they can refer to the classes of the JDK that runs the build. By default it is the Java compiler
+	 * of the source set.
+	 */
+	@Nested
+	@Optional
+	abstract def Property<JavaCompiler> getJavaCompiler()
+
 	@Nested
 	abstract def XtextBuilderOptions getOptions()
 
@@ -140,6 +151,14 @@ abstract class XtextGenerate extends DefaultTask {
 			it.containerHandle = this.containerHandle
 			allFiles += sources.files
 			allClasspathEntries += classpath.files
+			val compiler = javaCompiler.orNull
+			if (compiler !== null) {
+				javaHome = compiler.metadata.installationPath.asFile
+				val release = options.release.orNull
+				if (release !== null && release < compiler.metadata.languageVersion.asInt) {
+					javaRelease = release
+				}
+			}
 			sourceFolders += sourceDirectories.files
 			generatorConfigsByLanguage += languagesByQualifiedName.mapValues[toGeneratorConfig]
 			preferencesByLanguage += languagesByQualifiedName.mapValues[preferences.get]

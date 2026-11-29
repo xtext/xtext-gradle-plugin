@@ -189,7 +189,8 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 	}
 
 	private def getJvmTypesLoader(GradleBuildRequest gradleRequest) {
-		new NonCachingURLClassLoader(gradleRequest.allClasspathEntries.map[toURI.toURL], ClassLoader.systemClassLoader)
+		new NonCachingURLClassLoader(gradleRequest.allClasspathEntries.map[toURI.toURL],
+			JdkClasses.of(gradleRequest.javaHome, gradleRequest.javaRelease))
 	}
 
 	private def cleanup(GradleBuildRequest gradleRequest, BuildRequest request) {
