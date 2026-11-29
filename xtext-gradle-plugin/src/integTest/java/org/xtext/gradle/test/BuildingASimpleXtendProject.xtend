@@ -273,6 +273,26 @@ class BuildingASimpleXtendProject extends AbstractXtendIntegrationTest {
 	}
 
 	@Test
+	def void xtendFilesOnTheModelpathAreNotRead() {
+		createFile('src/main/java/A.xtend', 'class A {}')
+		createFile('unused/A.xtend', 'class A { def void onlyInTheUnusedFile() {} }')
+		createFile('src/test/java/B.xtend', '''
+			class B {
+				def void test() {
+					new A().onlyInTheUnusedFile
+				}
+			}
+		''')
+		buildFile << '''
+			generateTestXtext.modelpath.from('unused')
+		'''
+
+		val result = buildAndFail('generateTestXtext')
+
+		assertTrue(result.output.contains("The method or field onlyInTheUnusedFile is undefined for the type A"))
+	}
+
+	@Test
 	def void defaultMethodsAreInherited() {
 		file('src/main/java/I.java').content = '''
 			interface I {

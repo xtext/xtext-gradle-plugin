@@ -61,6 +61,7 @@ abstract class XtextGenerate extends DefaultTask {
 		languages.configureEach [ language |
 			language.qualifiedName.convention(language.setup.map[replace("StandaloneSetup", "")])
 			language.fileExtensions.convention(#{language.name})
+			language.usesModelpath.convention(true)
 			language.suppressWarningsAnnotation.convention(true)
 			language.javaSourceLevel.convention(Integer.parseInt(JavaVersion.current.majorVersion))
 			language.generatedAnnotationActive.convention(false)
@@ -207,7 +208,7 @@ abstract class XtextGenerate extends DefaultTask {
 	}
 
 	private def getModelpathFileExtensions() {
-		languages.map[fileExtensions.get].flatten.toSet
+		languages.filter[usesModelpath.get].map[fileExtensions.get].flatten.toSet
 	}
 
 	private def List<FileCollection> readFromModelpath() {

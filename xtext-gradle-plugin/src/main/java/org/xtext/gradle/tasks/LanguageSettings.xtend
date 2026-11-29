@@ -36,6 +36,12 @@ abstract class LanguageSettings implements Named {
 	@Input
 	abstract def SetProperty<String> getFileExtensions()
 
+	/**
+	 * Whether the builder reads the files of this language from the model path. By default it does.
+	 */
+	@Input
+	abstract def Property<Boolean> getUsesModelpath()
+
 	@Input
 	abstract def Property<Boolean> getSuppressWarningsAnnotation()
 

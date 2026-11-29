@@ -17,6 +17,7 @@ class XtendLanguageBasePlugin implements Plugin<Project> {
 		]
 		val xtend = xtext.languages.maybeCreate("xtend") => [
 			setup.convention("org.eclipse.xtend.core.XtendStandaloneSetup")
+			usesModelpath.convention(false)
 			generator.outlet.producesJava.convention(true)
 		]
 		project.extensions.add("xtend", xtend)

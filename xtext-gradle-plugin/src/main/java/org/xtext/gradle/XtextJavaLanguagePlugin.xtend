@@ -11,6 +11,7 @@ class XtextJavaLanguagePlugin implements Plugin<Project> {
 		xtext.languages.maybeCreate("java") => [
 			setup.convention("org.eclipse.xtext.java.JavaSourceLanguageSetup")
 			qualifiedName.convention("org.eclipse.xtext.java.Java")
+			usesModelpath.convention(false)
 			generator.outlets.clear
 		]
 	}

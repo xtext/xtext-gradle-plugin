@@ -92,6 +92,7 @@ class XtextBuilderPlugin implements Plugin<Project> {
 		settings.setup.convention(language.setup)
 		settings.qualifiedName.convention(language.qualifiedName)
 		settings.fileExtensions.convention(language.fileExtensions)
+		settings.usesModelpath.convention(language.usesModelpath)
 		settings.suppressWarningsAnnotation.convention(generator.suppressWarningsAnnotation)
 		val javaVersionOfTheBuild = settings.javaSourceLevel.get
 		settings.javaSourceLevel.convention(
@@ -256,6 +257,7 @@ class XtextBuilderPlugin implements Plugin<Project> {
 		xtext.languages.all [ language |
 			language.fileExtensions.convention(project.provider[#{language.name}])
 			language.qualifiedName.convention(language.setup.map[it.replace("StandaloneSetup", "")])
+			language.usesModelpath.convention(true)
 			language.generator.outlets.create(Outlet.DEFAULT_OUTLET)
 			language.generator.suppressWarningsAnnotation.convention(true)
 			language.generator.generatedAnnotation.active.convention(false)

@@ -41,6 +41,7 @@ class WhenEveryOptionIsSet extends AbstractIntegrationTest {
 						setup = 'org.eclipse.xtend.core.XtendStandaloneSetup'
 						qualifiedName = 'org.eclipse.xtend.core.Xtend'
 						fileExtensions = ['xtend']
+						usesModelpath = false
 						generator {
 							suppressWarningsAnnotation = false
 							javaSourceLevel = 17
@@ -117,6 +118,7 @@ class WhenEveryOptionIsSet extends AbstractIntegrationTest {
 						setup = "org.eclipse.xtend.core.XtendStandaloneSetup"
 						qualifiedName = "org.eclipse.xtend.core.Xtend"
 						fileExtensions = setOf("xtend")
+						usesModelpath = false
 						generator {
 							suppressWarningsAnnotation = false
 							javaSourceLevel = 17

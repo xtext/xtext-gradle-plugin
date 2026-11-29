@@ -48,6 +48,17 @@ class WhenModelsAreInDifferentSourceSets extends AbstractIntegrationTest {
 	}
 
 	@Test
+	def void theModelsOfALanguageThatDoesNotUseTheModelpathCannotBeReferredTo() {
+		buildFile << '''
+			xtext.languages.dmodel.usesModelpath = false
+		'''
+
+		val result = buildAndFail('testClasses')
+
+		assertTrue(result.output.contains("Couldn't resolve reference to Entity 'shop.Order'"))
+	}
+
+	@Test
 	def void mainModelsCannotReferToTestModels() {
 		build('testClasses')
 

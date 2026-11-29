@@ -50,6 +50,13 @@ abstract class Language implements Named {
 
 	abstract def Property<String> getSetup()
 
+	/**
+	 * Whether the builder reads the files of this language from the model path, so that the sources can refer to them.
+	 * That is the default. A language like Xtend turns it off, because the sources refer to its elements as Java types.
+	 * Those come from the classpath.
+	 */
+	abstract def Property<Boolean> getUsesModelpath()
+
 	@Nested abstract def GeneratorConfig getGenerator()
 
 	@Nested abstract def DebuggerConfig getDebugger()
