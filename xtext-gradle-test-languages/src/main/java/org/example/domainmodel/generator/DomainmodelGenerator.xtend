@@ -11,7 +11,8 @@ import org.example.domainmodel.domainmodel.Entity
 import org.example.domainmodel.domainmodel.Feature
 
 /**
- * Generates a Java bean for every entity. When the build has an outlet named RESOURCES, it also generates a properties
+ * Generates a Java bean for every entity. The bean lists the names of all its properties, including those of the
+ * entities it extends. When the build has an outlet named RESOURCES, it also generates a properties
  * file for every entity that lists its features.
  */
 class DomainmodelGenerator extends AbstractGenerator {
@@ -45,11 +46,23 @@ class DomainmodelGenerator extends AbstractGenerator {
 
 		«ENDIF»
 		public class «e.name» «IF e.superType !== null»extends «e.superType.fullyQualifiedName» «ENDIF»{
+			public static final String[] PROPERTIES = {«e.allFeatures.map['"' + name + '"'].join(", ")»};
+
 			«FOR f : e.features»
 				«f.compile»
 			«ENDFOR»
 		}
 	'''
+
+	private def allFeatures(Entity e) {
+		val entities = <Entity>newArrayList
+		var current = e
+		while (current !== null && !entities.contains(current)) {
+			entities.add(0, current)
+			current = current.superType
+		}
+		entities.map[features].flatten
+	}
 
 	private def compile(Feature f) '''
 		private «f.type.fullyQualifiedName» «f.name»;

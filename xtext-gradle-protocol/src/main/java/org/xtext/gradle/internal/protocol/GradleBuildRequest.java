@@ -1,6 +1,8 @@
 package org.xtext.gradle.internal.protocol;
 
 import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -21,7 +23,9 @@ public class GradleBuildRequest {
 	private final Set<File> dirtyFiles = Sets.newHashSet();
 	private final Set<File> deletedFiles = Sets.newHashSet();
 	private final Set<File> allClasspathEntries = Sets.newHashSet();
-	private final Set<File> dirtyClasspathEntries = Sets.newHashSet();
+	private final List<File> allModelpathEntries = new ArrayList<>();
+	private final Set<File> dirtyModelpathEntries = Sets.newHashSet();
+	private final Set<String> modelpathFileExtensions = Sets.newHashSet();
 	private final Set<File> sourceFolders = Sets.newHashSet();
 	private final Map<String, GradleGeneratorConfig> generatorConfigsByLanguage = Maps.newHashMap();
 	private final Map<String, Map<String, String>> preferencesByLanguage = Maps.newHashMap();
@@ -62,12 +66,29 @@ public class GradleBuildRequest {
 		return allFiles;
 	}
 
+	/**
+	 * The libraries that provide the Java types that the files can refer to.
+	 */
 	public Set<File> getAllClasspathEntries() {
 		return allClasspathEntries;
 	}
 
-	public Set<File> getDirtyClasspathEntries() {
-		return dirtyClasspathEntries;
+	/**
+	 * The folders and archives with the models that the files can refer to. Xtext searches them in this order.
+	 */
+	public List<File> getAllModelpathEntries() {
+		return allModelpathEntries;
+	}
+
+	public Set<File> getDirtyModelpathEntries() {
+		return dirtyModelpathEntries;
+	}
+
+	/**
+	 * The extensions of the files that are read from the model path.
+	 */
+	public Set<String> getModelpathFileExtensions() {
+		return modelpathFileExtensions;
 	}
 
 	public Set<File> getDirtyFiles() {

@@ -52,6 +52,38 @@ class BuildingAPlainLanguageProject extends AbstractIntegrationTest {
 	}
 
 	@Test
+	def void theFirstEntryOfTheModelpathWins() {
+		createFile('first/shop/Order.dmodel', '''
+			package shop {
+				entity Order {
+					fromFirst: Order
+				}
+			}
+		''')
+		createFile('second/shop/Order.dmodel', '''
+			package shop {
+				entity Order {
+					fromSecond: Order
+				}
+			}
+		''')
+		createFile('src/main/models/Special.dmodel', '''
+			entity Special extends shop.Order {}
+		''')
+		val modelpath = "generateXtext.modelpath.from('first', 'second')"
+		buildFile << modelpath
+
+		build('generateXtext')
+		val firstWins = file('build/dmodel/main/Special.java').contentAsString
+		buildFile.content = buildFile.contentAsString.replace(modelpath, "generateXtext.modelpath.from('second', 'first')")
+		build('generateXtext')
+		val secondWins = file('build/dmodel/main/Special.java').contentAsString
+
+		assertTrue(firstWins, firstWins.contains('PROPERTIES = {"fromFirst"}'))
+		assertTrue(secondWins, secondWins.contains('PROPERTIES = {"fromSecond"}'))
+	}
+
+	@Test
 	def theGeneratorShouldNotRunWhenAllFilesAreUpToDate() {
 		file('src/main/models/HelloWorld.dmodel').content = '''
 			entity HelloWorld {}

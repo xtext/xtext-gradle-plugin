@@ -2,12 +2,12 @@ package org.xtext.gradle.internal.builder
 
 import com.google.common.hash.Funnels
 import com.google.common.hash.HashCode
-import com.google.common.hash.Hasher
 import com.google.common.hash.Hashing
 import com.google.common.io.Files
 import com.google.inject.Guice
 import java.io.Closeable
 import java.io.File
+import java.nio.charset.StandardCharsets
 import java.util.List
 import java.util.Set
 import java.util.concurrent.ConcurrentHashMap
@@ -42,7 +42,7 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 	static val JAVA_LANGUAGE = "org.eclipse.xtext.java.Java"
 
 	val index = new GradleResourceDescriptions
-	val dependencyHashes = new ConcurrentHashMap<File, HashCode>
+	val modelpathHashes = new ConcurrentHashMap<String, HashCode>
 	val generatedMappings = new ConcurrentHashMap<String, Source2GeneratedMapping>
 	val indexVersions = new ConcurrentHashMap<String, String>
 	val sharedInjector = Guice.createInjector
@@ -66,8 +66,7 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 		if (indexVersions.get(containerHandle) != gradleRequest.indexVersionOfGeneratedCode) {
 			rebuildFromScratch(gradleRequest)
 		}
-		forgetRemovedClasspathEntries(gradleRequest)
-		indexChangedClasspathEntries(gradleRequest)
+		indexModelpath(gradleRequest)
 
 		val request = new BuildRequest => [
 			baseDir = createFolderURI(gradleRequest.projectDir)
@@ -105,63 +104,86 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 	 */
 	private def rebuildFromScratch(GradleBuildRequest gradleRequest) {
 		gradleRequest.incremental = false
-		gradleRequest.dirtyClasspathEntries += gradleRequest.allClasspathEntries
 	}
 
 	/**
-	 * A classpath entry can stay on the classpath after its file or folder was deleted.
-	 * Gradle only reports it as changed in an incremental build, so every build looks for such entries.
+	 * Updates the index of the model path. A build that is not incremental has no list of the changed entries, so it
+	 * reads all of them.
 	 */
-	private def forgetRemovedClasspathEntries(GradleBuildRequest gradleRequest) {
-		gradleRequest.allClasspathEntries.filter[!exists].forEach [ removedClasspathEntry |
-			index.removeContainer(removedClasspathEntry.path)
-			dependencyHashes.remove(removedClasspathEntry)
-		]
-	}
-
-	private def indexChangedClasspathEntries(GradleBuildRequest gradleRequest) {
-		val registry = IResourceServiceProvider.Registry.INSTANCE
-		gradleRequest.dirtyClasspathEntries.filter[exists].forEach [ dirtyClasspathEntry |
-			val hash = hash(dirtyClasspathEntry)
-			if(dependencyHashes.get(dirtyClasspathEntry) != hash) {
-				val containerHandle = dirtyClasspathEntry.path
-				val request = new BuildRequest => [
-					indexOnly = true
-					/*
-					 * TODO incremental jar indexing
-					 * Only mark files as dirty that have changed in the jar,
-					 * detect the deleted ones and reuse the existing index chunk for unchanged ones.
-					 */
-					dirtyFiles += new PathTraverser().findAllResourceUris(dirtyClasspathEntry.path) [ uri |
-						registry.getResourceServiceProvider(uri) !== null
-					]
-
-					val indexChunk = new ResourceDescriptionsData(emptyList)
-					val fileMappings = new Source2GeneratedMapping
-					state = new IndexState(indexChunk, fileMappings)
-					preparResourceSet(containerHandle, indexChunk, gradleRequest)
-				]
-
-				val result = doBuild(request, gradleRequest)
-				val resultingIndex = result.indexState
-				index.setContainer(containerHandle, resultingIndex.resourceDescriptions)
-				dependencyHashes.put(dirtyClasspathEntry, hash)
+	private def indexModelpath(GradleBuildRequest gradleRequest) {
+		if (!gradleRequest.incremental) {
+			gradleRequest.dirtyModelpathEntries += gradleRequest.allModelpathEntries
+		}
+		gradleRequest.dirtyModelpathEntries.forEach [ modelpathEntry |
+			if (modelpathEntry.exists) {
+				indexIfChanged(modelpathEntry, gradleRequest)
+			} else {
+				forget(modelpathEntry, gradleRequest)
 			}
 		]
 	}
 
-	private def HashCode hash(File file) {
-		val hasher = Hashing.sha256.newHasher
-		hash(file, hasher)
-		hasher.hash
+	/**
+	 * An entry can stay on the model path after its file or folder was deleted.
+	 */
+	private def forget(File modelpathEntry, GradleBuildRequest gradleRequest) {
+		val containerHandle = containerHandle(modelpathEntry, gradleRequest)
+		index.removeContainer(containerHandle)
+		modelpathHashes.remove(containerHandle)
 	}
 
-	private def void hash(File file, Hasher hasher) {
-		if(file.isDirectory) {
-			file.listFiles.forEach[hash(hasher)]
-		} else {
-			Files.asByteSource(file).copyTo(Funnels.asOutputStream(hasher))
+	private def indexIfChanged(File modelpathEntry, GradleBuildRequest gradleRequest) {
+		val registry = IResourceServiceProvider.Registry.INSTANCE
+		val containerHandle = containerHandle(modelpathEntry, gradleRequest)
+		val models = new PathTraverser().findAllResourceUris(modelpathEntry.path) [ uri |
+			gradleRequest.modelpathFileExtensions.contains(uri.fileExtension) && registry.getResourceServiceProvider(uri) !== null
+		]
+		val hash = hash(modelpathEntry, models)
+		if (modelpathHashes.get(containerHandle) != hash) {
+			val request = new BuildRequest => [
+				indexOnly = true
+				/*
+				 * TODO incremental indexing
+				 * Only mark files as dirty that have changed in the entry,
+				 * detect the deleted ones and reuse the existing index chunk for unchanged ones.
+				 */
+				dirtyFiles += models
+
+				val indexChunk = new ResourceDescriptionsData(emptyList)
+				val fileMappings = new Source2GeneratedMapping
+				state = new IndexState(indexChunk, fileMappings)
+				preparResourceSet(containerHandle, indexChunk, gradleRequest)
+			]
+
+			val result = doBuild(request, gradleRequest)
+			val resultingIndex = result.indexState
+			index.setContainer(containerHandle, resultingIndex.resourceDescriptions)
+			modelpathHashes.put(containerHandle, hash)
 		}
+	}
+
+	/**
+	 * Names the part of the index that holds the models of a model path entry.
+	 * Builds that read other kinds of files from the same entry use another part.
+	 */
+	private def containerHandle(File modelpathEntry, GradleBuildRequest gradleRequest) {
+		modelpathEntry.path + "?" + gradleRequest.modelpathFileExtensions.sort.join(",")
+	}
+
+	/**
+	 * A folder is identified by the paths and contents of its models, an archive by its whole content.
+	 */
+	private def HashCode hash(File modelpathEntry, Iterable<URI> models) {
+		val hasher = Hashing.sha256.newHasher
+		if (modelpathEntry.isDirectory) {
+			models.map[toFileString].sort.forEach [ model |
+				hasher.putString(model, StandardCharsets.UTF_8)
+				Files.asByteSource(new File(model)).copyTo(Funnels.asOutputStream(hasher))
+			]
+		} else {
+			Files.asByteSource(modelpathEntry).copyTo(Funnels.asOutputStream(hasher))
+		}
+		hasher.hash
 	}
 
 	private def preparResourceSet(BuildRequest it, String containerHandle, ResourceDescriptionsData indexChunk, GradleBuildRequest gradleRequest) {
@@ -172,7 +194,7 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 			attachOutputConfig(gradleRequest)
 			attachPreferences(gradleRequest)
 			attachJavaConfig(gradleRequest)
-			attachProjectDescription(containerHandle, gradleRequest.allClasspathEntries.map[path].toList, it)
+			attachProjectDescription(containerHandle, gradleRequest.allModelpathEntries.map[containerHandle(gradleRequest)].toList, it)
 			val contextualIndex = index.createShallowCopyWith(it)
 			contextualIndex.setContainer(containerHandle, indexChunk)
 		]
@@ -204,7 +226,7 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 	}
 
 	private def boolean needsCleanBuild(GradleBuildRequest request) {
-		!request.incremental || !request.dirtyClasspathEntries.isEmpty || index.getContainer(request.containerHandle) === null
+		!request.incremental || !request.dirtyModelpathEntries.isEmpty || index.getContainer(request.containerHandle) === null
 	}
 
 	private def getJvmTypesLoader(GradleBuildRequest gradleRequest) {

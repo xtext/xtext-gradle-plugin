@@ -37,7 +37,7 @@ class BuildingAMultiModulePlainLanguageProject extends AbstractIntegrationTest {
 			}
 		}
 
-		generateXtext.classpath.from(configurations.compile)
+		generateXtext.modelpath.from(configurations.compile)
 
 		task jar(type:Jar) {
 			from(xtext.sourceSets.main.sources)

@@ -1,16 +1,22 @@
 package org.xtext.gradle.tasks;
 
 import com.google.common.io.Files
+import java.io.File
+import java.util.List
 import java.util.UUID
+import java.util.concurrent.Callable
+import org.eclipse.xtend.lib.annotations.FinalFieldsConstructor
 import org.gradle.api.Action
 import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
 import org.gradle.api.JavaVersion
 import org.gradle.api.NamedDomainObjectContainer
 import org.gradle.api.file.ConfigurableFileCollection
+import org.gradle.api.file.FileCollection
 import org.gradle.api.file.FileTree
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.Property
+import org.gradle.api.specs.Spec
 import org.gradle.api.tasks.Classpath
 import org.gradle.api.tasks.IgnoreEmptyDirectories
 import org.gradle.api.tasks.InputFiles
@@ -45,6 +51,8 @@ abstract class XtextGenerate extends DefaultTask {
 	val projectName = project.name
 
 	val projectDir = project.projectDir
+
+	val models = project.files([readFromModelpath] as Callable<List<FileCollection>>)
 
 	new() {
 		options.incremental.convention(true)
@@ -83,11 +91,26 @@ abstract class XtextGenerate extends DefaultTask {
 	}
 
 	/**
-	 * The libraries that the sources can refer to.
+	 * The libraries with the Java types that the sources can refer to.
+	 */
+	@Classpath
+	abstract def ConfigurableFileCollection getClasspath()
+
+	/**
+	 * The folders and archives with the models that the sources can refer to.
+	 */
+	@Internal
+	abstract def ConfigurableFileCollection getModelpath()
+
+	/**
+	 * What the task reads from the model path: the files of the languages in its folders, and its archives as a whole.
+	 * Their order counts, because Xtext searches the model path in its order.
 	 */
 	@Classpath
 	@Incremental
-	abstract def ConfigurableFileCollection getClasspath()
+	def FileCollection getModels() {
+		models
+	}
 
 	/**
 	 * The libraries that contain Xtext and the languages.
@@ -166,6 +189,8 @@ abstract class XtextGenerate extends DefaultTask {
 			it.containerHandle = this.containerHandle
 			allFiles += sources.files
 			allClasspathEntries += classpath.files
+			allModelpathEntries += modelpath.files
+			it.modelpathFileExtensions += this.modelpathFileExtensions
 			val compiler = javaCompiler.orNull
 			if (compiler !== null) {
 				javaHome = compiler.metadata.installationPath.asFile
@@ -179,6 +204,25 @@ abstract class XtextGenerate extends DefaultTask {
 			preferencesByLanguage += languagesByQualifiedName.mapValues[preferences.get]
 			it.logger = this.logger
 		]
+	}
+
+	private def getModelpathFileExtensions() {
+		languages.map[fileExtensions.get].flatten.toSet
+	}
+
+	private def List<FileCollection> readFromModelpath() {
+		val patterns = modelpathFileExtensions.map["**/*." + it]
+		modelpath.files.map [ modelpathEntry |
+			val entry = modelpath.filter(new IsEntry(modelpathEntry))
+			val modelsInFolder = entry.asFileTree.matching [
+				if (patterns.empty) {
+					exclude("**")
+				} else {
+					include(patterns)
+				}
+			]
+			#[entry.filter(new IsArchive), modelsInFolder]
+		].flatten.toList
 	}
 
 	private def getContainerHandle() {
@@ -211,19 +255,29 @@ abstract class XtextGenerate extends DefaultTask {
 				request.dirtyFiles += file
 			}
 		]
-		val classpathRoots = classpath.files
-		inputs.getFileChanges(classpath)
-			.forEach[change |
-				if (change.normalizedPath.isEmpty) {
-					request.dirtyClasspathEntries += change.file
-				} else {
-					val root = classpathRoots.findFirst[change.file.toPath.startsWith(toPath)]
-					if (root !== null) {
-						request.dirtyClasspathEntries += root
-					} else {
-						request.incremental = false
-					}
-				}
-			]
+		val modelpathEntries = modelpath.files
+		inputs.getFileChanges(models).forEach [ change |
+			val modelpathEntry = modelpathEntries.findFirst[change.file.toPath.startsWith(toPath)]
+			if (modelpathEntry !== null) {
+				request.dirtyModelpathEntries += modelpathEntry
+			} else {
+				request.incremental = false
+			}
+		]
+	}
+
+	private static class IsArchive implements Spec<File> {
+		override isSatisfiedBy(File modelpathEntry) {
+			modelpathEntry.isFile
+		}
+	}
+
+	@FinalFieldsConstructor
+	private static class IsEntry implements Spec<File> {
+		val File entry
+
+		override isSatisfiedBy(File modelpathEntry) {
+			modelpathEntry == entry
+		}
 	}
 }
