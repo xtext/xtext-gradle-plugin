@@ -27,7 +27,6 @@ import org.gradle.work.InputChanges
 import org.xtext.gradle.internal.protocol.GradleBuildRequest
 import org.xtext.gradle.internal.protocol.GradleGeneratorConfig
 import org.xtext.gradle.internal.protocol.GradleOutputConfig
-import org.xtext.gradle.internal.GeneratedFilesService
 import org.xtext.gradle.internal.IncrementalXtextBuilderProvider
 
 /**
@@ -104,9 +103,6 @@ abstract class XtextGenerate extends DefaultTask {
 		action.execute(options)
 	}
 
-	@Internal
-	abstract def Property<GeneratedFilesService> getGeneratedFilesService()
-
 	@InputFiles
 	@SkipWhenEmpty
 	@IgnoreEmptyDirectories
@@ -139,8 +135,7 @@ abstract class XtextGenerate extends DefaultTask {
 			options.encoding.get,
 			xtextClasspath.files
 		)
-		val response = builder.build(request)
-		generatedFilesService.orNull?.add(response.generatedFiles)
+		builder.build(request)
 	}
 
 	private def createBuildRequest() {

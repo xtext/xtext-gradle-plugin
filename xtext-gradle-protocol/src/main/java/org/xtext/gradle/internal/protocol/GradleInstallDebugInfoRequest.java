@@ -1,43 +1,51 @@
 package org.xtext.gradle.internal.protocol;
 
 import java.io.File;
-import java.util.Collection;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
-import com.google.common.collect.Lists;
-import com.google.common.collect.Maps;
-
+/**
+ * A request to the builder to install the debug information of Xtext languages into class files.
+ */
 public class GradleInstallDebugInfoRequest {
 
-	private File classesDir;
-	private Collection<File> generatedJavaFiles = Lists.newArrayList();
-	private Map<String, GradleSourceInstallerConfig> sourceInstallerByFileExtension = Maps.newHashMap();
+	private Map<File, File> javaFileByClassFile = new LinkedHashMap<>();
+	private Map<String, GradleSourceInstallerConfig> sourceInstallerByFileExtension = new HashMap<>();
 
-	public File getClassesDir() {
-		return classesDir;
+	/**
+	 * The class files to install into, each with the generated Java file that it was compiled from.
+	 */
+	public Map<File, File> getJavaFileByClassFile() {
+		return javaFileByClassFile;
 	}
 
-	public void setClassesDir(File classesDir) {
-		this.classesDir = classesDir;
+	public void setJavaFileByClassFile(Map<File, File> javaFileByClassFile) {
+		this.javaFileByClassFile = javaFileByClassFile;
 	}
-	
+
 	public Map<String, GradleSourceInstallerConfig> getSourceInstallerByFileExtension() {
 		return sourceInstallerByFileExtension;
 	}
-	
+
 	public void setSourceInstallerByFileExtension(Map<String, GradleSourceInstallerConfig> sourceInstallerByFileExtension) {
 		this.sourceInstallerByFileExtension = sourceInstallerByFileExtension;
 	}
-	public Collection<File> getGeneratedJavaFiles() {
-		return generatedJavaFiles;
-	}
 
-	public void setGeneratedJavaFiles(Collection<File> generatedJavaFiles) {
-		this.generatedJavaFiles = generatedJavaFiles;
-	}
 	public static class GradleSourceInstallerConfig {
+		private boolean primarySource;
 		private boolean hideSyntheticVariables;
-		private SourceInstaller sourceInstaller;
+
+		/**
+		 * Whether the language becomes the primary source of the class, instead of a source map next to the Java source.
+		 */
+		public boolean isPrimarySource() {
+			return primarySource;
+		}
+
+		public void setPrimarySource(boolean primarySource) {
+			this.primarySource = primarySource;
+		}
 
 		public boolean isHideSyntheticVariables() {
 			return hideSyntheticVariables;
@@ -46,19 +54,5 @@ public class GradleInstallDebugInfoRequest {
 		public void setHideSyntheticVariables(boolean hideSyntheticVariables) {
 			this.hideSyntheticVariables = hideSyntheticVariables;
 		}
-
-		public SourceInstaller getSourceInstaller() {
-			return sourceInstaller;
-		}
-
-		public void setSourceInstaller(SourceInstaller sourceInstaller) {
-			this.sourceInstaller = sourceInstaller;
-		}
 	}
-
-	public static enum SourceInstaller {
-		PRIMARY,
-		SMAP
-	}
-
 }

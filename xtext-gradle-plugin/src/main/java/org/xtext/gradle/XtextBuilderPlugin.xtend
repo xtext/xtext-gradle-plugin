@@ -4,7 +4,6 @@ import com.google.common.base.CaseFormat
 import java.io.File
 import java.util.LinkedHashSet
 import java.util.List
-import java.util.Map
 import java.util.Set
 import java.util.concurrent.Callable
 import org.gradle.api.GradleException
@@ -26,19 +25,17 @@ import org.xtext.gradle.tasks.LanguageSettings
 import org.xtext.gradle.tasks.XtextEclipseSettings
 import org.xtext.gradle.tasks.XtextGenerate
 import org.xtext.gradle.internal.DefaultXtextSourceSetOutputs
+import org.xtext.gradle.internal.CompilationStart
 import org.xtext.gradle.internal.EclipsePreferenceMapper
-import org.xtext.gradle.internal.GeneratedFilesService
+import org.xtext.gradle.internal.DebugInfoSettings
 import org.xtext.gradle.internal.InstallDebugInfo
 import org.xtext.gradle.internal.MinimumVersions
-import org.xtext.gradle.internal.protocol.GradleInstallDebugInfoRequest
-import org.xtext.gradle.internal.protocol.GradleInstallDebugInfoRequest.GradleSourceInstallerConfig
 
 class XtextBuilderPlugin implements Plugin<Project> {
 
 	Project project
 	XtextExtension xtext
 	Configuration xtextLanguages
-	Provider<GeneratedFilesService> generatedFilesService
 
 	override void apply(Project project) {
 		this.project = project
@@ -48,7 +45,6 @@ class XtextBuilderPlugin implements Plugin<Project> {
 
 		xtext = project.extensions.create("xtext", XtextExtension);
 		xtextLanguages = project.configurations.create("xtextLanguages")
-		generatedFilesService = project.gradle.sharedServices.registerIfAbsent(GeneratedFilesService.NAME, GeneratedFilesService)[]
 		createGeneratorTasks
 		configureDefaults
 		integrateWithJavaPlugin
@@ -66,8 +62,6 @@ class XtextBuilderPlugin implements Plugin<Project> {
 				xtext.languages.all [ language |
 					task.languages.create(language.name).mirror(language, sourceSet)
 				]
-				it.generatedFilesService.set(generatedFilesService)
-				usesService(generatedFilesService)
 			]
 			(sourceSet.output as DefaultXtextSourceSetOutputs).builtBy(generatorTask)
 			setupXtextClasspath(sourceSet, generatorTask)
@@ -125,17 +119,37 @@ class XtextBuilderPlugin implements Plugin<Project> {
 		Integer.parseInt(JavaVersion.toVersion(javaVersion).majorVersion)
 	}
 
-	private def Provider<Map<String, GradleSourceInstallerConfig>> getSourceInstallersByFileExtension() {
+	/**
+	 * Installs the debug information of the languages after each run of the Java compiler.
+	 * The debugger settings become an input of the compile task, so that all classes are compiled again when they change.
+	 * The trace files are not an input. A change to any additional file input would make the Java compiler
+	 * compile all classes again.
+	 */
+	private def installDebugInfo(JavaCompile javaCompile, XtextSourceSet sourceSet, TaskProvider<XtextGenerate> generatorTask) {
+		val languages = debugInfoSettings(sourceSet)
+		javaCompile.inputs.property("xtextDebugInfo", languages.map [
+			toMap([fileExtensions.sort.join(",")], [sourceInstaller + (if (hideSyntheticVariables) " hiding synthetic variables" else "")])
+		])
+		javaCompile.doFirst(new CompilationStart)
+		javaCompile.doLast(new InstallDebugInfo(
+			languages,
+			generatorTask.map[it.languages.map[setup.get].toSet],
+			generatorTask.flatMap[options.encoding],
+			project.files(generatorTask.map[xtextClasspath]),
+			project.files(generatorTask.map[mainSources])
+		))
+	}
+
+	private def Provider<List<DebugInfoSettings>> debugInfoSettings(XtextSourceSet sourceSet) {
 		project.provider [
-			val installers = <String, GradleSourceInstallerConfig>newLinkedHashMap
-			for (language : xtext.languages) {
-				val installer = new GradleSourceInstallerConfig => [
-					sourceInstaller = GradleInstallDebugInfoRequest.SourceInstaller.valueOf(language.debugger.sourceInstaller.get.name)
-					hideSyntheticVariables = language.debugger.hideSyntheticVariables.get
-				]
-				language.fileExtensions.get.forEach[installers.put(it, installer)]
-			}
-			installers
+			xtext.languages.map [ language |
+				new DebugInfoSettings(
+					language.fileExtensions.get,
+					language.debugger.sourceInstaller.get,
+					language.debugger.hideSyntheticVariables.get,
+					language.generator.outlets.filter[producesJava.get].map[sourceSet.output.dir(it).get.asFile].toSet
+				)
+			].filter[!javaDirectories.empty].toList
 		]
 	}
 
@@ -250,16 +264,7 @@ class XtextBuilderPlugin implements Plugin<Project> {
 					javaCompile.configure [
 						source(generatedJava)
 						dependsOn(generatorTask)
-						usesService(generatedFilesService)
-						doLast(new InstallDebugInfo(
-							sourceInstallersByFileExtension,
-							xtextSourceSet.output.dirs,
-							generatorTask.map[languages.map[setup.get].toSet],
-							generatorTask.flatMap[options.encoding],
-							project.files(generatorTask.map[xtextClasspath]),
-							project.files(generatorTask.map[mainSources]),
-							generatedFilesService
-						))
+						installDebugInfo(xtextSourceSet, generatorTask)
 					]
 					generatorTask.configure [
 						options.encoding.convention(project.provider[javaCompile.get.options.encoding ?: "UTF-8"])

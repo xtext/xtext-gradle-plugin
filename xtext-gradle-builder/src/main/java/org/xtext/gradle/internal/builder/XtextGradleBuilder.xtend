@@ -26,17 +26,13 @@ import org.eclipse.xtext.preferences.MapBasedPreferenceValues
 import org.eclipse.xtext.preferences.PreferenceValuesByLanguage
 import org.eclipse.xtext.resource.IResourceServiceProvider
 import org.eclipse.xtext.resource.XtextResourceSet
-import org.eclipse.xtext.resource.impl.ChunkedResourceDescriptions
 import org.eclipse.xtext.resource.impl.ProjectDescription
 import org.eclipse.xtext.resource.impl.ResourceDescriptionsData
 import org.eclipse.xtext.workspace.ProjectConfigAdapter
 import org.eclipse.xtext.xbase.compiler.GeneratorConfig
 import org.eclipse.xtext.xbase.compiler.GeneratorConfigProvider
 import org.gradle.api.GradleException
-import org.xtext.gradle.internal.builder.InstallDebugInfoRequest.SourceInstaller
-import org.xtext.gradle.internal.builder.InstallDebugInfoRequest.SourceInstallerConfig
 import org.xtext.gradle.internal.protocol.GradleBuildRequest
-import org.xtext.gradle.internal.protocol.GradleBuildResponse
 import org.xtext.gradle.internal.protocol.GradleInstallDebugInfoRequest
 import org.xtext.gradle.internal.protocol.IncrementalXtextBuilder
 
@@ -62,10 +58,9 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 		}
 	}
 
-	override GradleBuildResponse build(GradleBuildRequest gradleRequest) {
+	override void build(GradleBuildRequest gradleRequest) {
 		val containerHandle = gradleRequest.containerHandle
 		val validator = new GradleValidationCallback(gradleRequest.logger)
-		val response = new GradleBuildResponse
 
 		indexChangedClasspathEntries(gradleRequest)
 
@@ -83,7 +78,6 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 			}
 
 			afterValidate = validator
-			afterGenerateFile = [source, target|response.generatedFiles.add(new File(target.toFileString))]
 
 			preparResourceSet(containerHandle, state.resourceDescriptions, gradleRequest)
 		]
@@ -97,7 +91,6 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 		val resultingIndex = result.indexState
 		index.setContainer(containerHandle, resultingIndex.resourceDescriptions)
 		generatedMappings.put(containerHandle, resultingIndex.fileMappings)
-		return response
 	}
 
 	private def indexChangedClasspathEntries(GradleBuildRequest gradleRequest) {
@@ -273,21 +266,7 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 		]
 	}
 
-	override void installDebugInfo(GradleInstallDebugInfoRequest gradleRequest) {
-		val request = new InstallDebugInfoRequest => [
-			classesDir = gradleRequest.classesDir
-			sourceInstallerByFileExtension = gradleRequest.sourceInstallerByFileExtension.mapValues [ gradleConfig |
-				new SourceInstallerConfig => [
-					sourceInstaller = SourceInstaller.valueOf(gradleConfig.sourceInstaller.name)
-					hideSyntheticVariables = gradleConfig.isHideSyntheticVariables
-				]
-			]
-			generatedJavaFiles = gradleRequest.generatedJavaFiles
-			resourceSet = sharedInjector.getInstance(XtextResourceSet) => [
-				classpathURIContext = ClassLoader.systemClassLoader
-				new ChunkedResourceDescriptions(emptyMap, it)
-			]
-		]
+	override void installDebugInfo(GradleInstallDebugInfoRequest request) {
 		debugInfoInstaller.installDebugInfo(request)
 	}
 }

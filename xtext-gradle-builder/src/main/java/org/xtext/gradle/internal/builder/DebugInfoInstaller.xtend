@@ -6,79 +6,85 @@ import com.google.inject.Provider
 import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
-import org.eclipse.emf.common.util.URI
-import org.eclipse.xtext.common.types.JvmGenericType
 import org.eclipse.xtext.generator.trace.AbstractTraceRegion
 import org.eclipse.xtext.generator.trace.SourceRelativeURI
 import org.eclipse.xtext.generator.trace.TraceAsPrimarySourceInstaller
+import org.eclipse.xtext.generator.trace.TraceAsSmapInstaller
 import org.eclipse.xtext.generator.trace.TraceFileNameProvider
 import org.eclipse.xtext.generator.trace.TraceRegionSerializer
-import org.eclipse.xtext.generator.trace.TraceAsSmapInstaller
+import org.objectweb.asm.ClassReader
+import org.objectweb.asm.ClassVisitor
+import org.objectweb.asm.Opcodes
 import org.slf4j.LoggerFactory
-import org.xtext.gradle.internal.builder.InstallDebugInfoRequest.SourceInstaller
-import org.xtext.gradle.internal.builder.InstallDebugInfoRequest.SourceInstallerConfig
+import org.xtext.gradle.internal.protocol.GradleInstallDebugInfoRequest
 
+/**
+ * Installs the debug information of Xtext languages into class files.
+ * A class file gets it when its Java source was generated and has a trace file.
+ * It does not open the class files of other sources.
+ */
 //TODO move to Xtext
 class DebugInfoInstaller {
 	static val logger = LoggerFactory.getLogger(DebugInfoInstaller)
-	
+
 	@Inject Provider<TraceAsPrimarySourceInstaller> traceAsPrimarySourceInstallerProvider
 	@Inject Provider<TraceAsSmapInstaller> traceAsSmapInstaller
 	@Inject TraceFileNameProvider traceFileNameProvider
 	@Inject TraceRegionSerializer traceRegionSerializer
 
-	def void installDebugInfo(InstallDebugInfoRequest request) {
-		for (javaFile : request.generatedJavaFiles) {
+	def void installDebugInfo(GradleInstallDebugInfoRequest request) throws IOException {
+		val traces = <File, AbstractTraceRegion>newHashMap
+		for (entry : request.javaFileByClassFile.entrySet) {
+			val classFile = entry.key
+			val javaFile = entry.value
 			val traceFile = new File(traceFileNameProvider.getTraceFromJava(javaFile.absolutePath))
-			installDebugInfo(request, javaFile, traceFile)
-		}
-	}
-
-	def private void installDebugInfo(InstallDebugInfoRequest request, File javaFile, File traceFile) throws IOException {
-		if(!traceFile.exists) 
-			return;
-		val trace = readTraceFile(traceFile)
-		val installer = createTraceToBytecodeInstaller(request,	trace.associatedSrcRelativePath)
-		if(installer === null) 
-			return;
-		val javaFileUri = URI.createFileURI(javaFile.absolutePath)
-		val resourceSet = request.resourceSet
-		val javaResource = resourceSet.getResource(javaFileUri, true)
-		for (type : javaResource.contents.filter(JvmGenericType)) {
-			installDebugInfo(request, javaFile, type, trace)
-		}
-	}
-
-	def private void installDebugInfo(InstallDebugInfoRequest request, File javaFile, JvmGenericType type, AbstractTraceRegion trace) throws IOException {
-		val relativePath = '''«type.qualifiedName.replace(".", File.separator)».class'''
-		val classesDir = request.classesDir
-		val classFile = new File(classesDir, relativePath)
-		if (classFile.exists) {
-			installDebugInfo(request, javaFile, classFile, trace)
-			for (member : type.members.filter(JvmGenericType)) {
-				installDebugInfo(request, javaFile, member, trace)
+			if (traceFile.exists) {
+				val classContent = Files.toByteArray(classFile)
+				if (classContent.isCompiledFrom(javaFile)) {
+					if (!traces.containsKey(traceFile)) {
+						traces.put(traceFile, readTraceFile(traceFile))
+					}
+					installDebugInfo(request, classFile, classContent, javaFile, traces.get(traceFile))
+				}
 			}
 		}
 	}
 
-	def private void installDebugInfo(InstallDebugInfoRequest request, File javaFile, File classFile, AbstractTraceRegion trace) throws IOException {
-		val traceToBytecodeInstaller = createTraceToBytecodeInstaller(request, trace.associatedSrcRelativePath)
-		traceToBytecodeInstaller.setTrace(javaFile.name, trace)
-		val outputFile = classFile
-		logger.info('''Installing Xtext debug information into «classFile» using «traceToBytecodeInstaller.class.simpleName»''')
-		outputFile.parentFile.mkdirs
-		val classContent = Files.toByteArray(classFile)
-		val newClassContent = traceToBytecodeInstaller.installTrace(classContent) ?: classContent
-		Files.write(newClassContent, outputFile)
+	/**
+	 * A class file names its source file. If that is the file of another language, the language is the primary source
+	 * of the class already. That can only be installed once.
+	 */
+	def private boolean isCompiledFrom(byte[] classContent, File javaFile) {
+		readSourceFileName(classContent) == javaFile.name
 	}
 
-	def private createTraceToBytecodeInstaller(InstallDebugInfoRequest request, SourceRelativeURI sourceFile) {
-		var SourceInstallerConfig debugInfoConfig = request.sourceInstallerByFileExtension.get(sourceFile.URI.fileExtension)
+	def private String readSourceFileName(byte[] classContent) {
+		val sourceFileNames = <String>newArrayList
+		new ClassReader(classContent).accept(new ClassVisitor(Opcodes.ASM9) {
+			override visitSource(String source, String debug) {
+				sourceFileNames += source
+			}
+		}, ClassReader.SKIP_CODE)
+		sourceFileNames.head
+	}
 
+	def private void installDebugInfo(GradleInstallDebugInfoRequest request, File classFile, byte[] classContent, File javaFile, AbstractTraceRegion trace) throws IOException {
+		val traceToBytecodeInstaller = createTraceToBytecodeInstaller(request, trace.associatedSrcRelativePath)
+		if (traceToBytecodeInstaller === null) {
+			return
+		}
+		traceToBytecodeInstaller.setTrace(javaFile.name, trace)
+		logger.info('''Installing Xtext debug information into «classFile» using «traceToBytecodeInstaller.class.simpleName»''')
+		val newClassContent = traceToBytecodeInstaller.installTrace(classContent) ?: classContent
+		Files.write(newClassContent, classFile)
+	}
+
+	def private createTraceToBytecodeInstaller(GradleInstallDebugInfoRequest request, SourceRelativeURI sourceFile) {
+		val debugInfoConfig = request.sourceInstallerByFileExtension.get(sourceFile.URI.fileExtension)
 		if (debugInfoConfig === null) {
 			return null
 		}
-		if (debugInfoConfig.sourceInstaller == SourceInstaller.PRIMARY) {
+		if (debugInfoConfig.primarySource) {
 			val installer = traceAsPrimarySourceInstallerProvider.get
 			installer.setHideSyntheticVariables(debugInfoConfig.isHideSyntheticVariables)
 			return installer
