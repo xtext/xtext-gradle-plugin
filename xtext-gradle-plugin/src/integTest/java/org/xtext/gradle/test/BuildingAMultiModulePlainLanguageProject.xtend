@@ -19,7 +19,7 @@ class BuildingAMultiModulePlainLanguageProject extends AbstractIntegrationTest {
 			«plainLanguageProject»
 
 			dependencies {
-				compile project('«upStreamProject.path»')
+				xtextModels project('«upStreamProject.path»')
 			}
 		'''
 	}
@@ -27,24 +27,12 @@ class BuildingAMultiModulePlainLanguageProject extends AbstractIntegrationTest {
 	private def getPlainLanguageProject() '''
 		apply plugin: 'org.xtext.builder'
 
-		configurations.create('compile')
-
 		«testLanguages»
 
 		xtext.sourceSets {
 			main {
 				sources.srcDir 'src/main/models'
 			}
-		}
-
-		generateXtext.modelpath.from(configurations.compile)
-
-		task jar(type:Jar) {
-			from(xtext.sourceSets.main.sources)
-		}
-
-		artifacts {
-			'default' jar
 		}
 	'''
 
@@ -58,6 +46,22 @@ class BuildingAMultiModulePlainLanguageProject extends AbstractIntegrationTest {
 			state initial
 			end
 		''')
+		build("generateXtext")
+	}
+
+	@Test
+	def void theModelsOfADependencyOfADependencyCanBeReferenced() {
+		val furtherDownStreamProject = createSubProject("furtherDownStream")
+		furtherDownStreamProject.buildFile = '''
+			«plainLanguageProject»
+
+			dependencies {
+				xtextModels project('«downStreamProject.path»')
+			}
+		'''
+		upStreamProject.createFile("src/main/models/A.dmodel", '''entity A {}''')
+		furtherDownStreamProject.createFile("src/main/models/C.dmodel", '''entity C extends A {}''')
+
 		build("generateXtext")
 	}
 

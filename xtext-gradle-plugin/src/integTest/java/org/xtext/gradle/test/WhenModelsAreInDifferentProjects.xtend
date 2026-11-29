@@ -6,9 +6,6 @@ import org.xtext.gradle.test.GradleBuildTester.ProjectUnderTest
 
 import static org.junit.Assert.*
 
-/**
- * The models are resources. They are in the jar of their project. A project that depends on it reads that jar.
- */
 class WhenModelsAreInDifferentProjects extends AbstractIntegrationTest {
 
 	ProjectUnderTest upStreamProject
@@ -42,7 +39,7 @@ class WhenModelsAreInDifferentProjects extends AbstractIntegrationTest {
 	}
 
 	private def getJavaProject() '''
-		apply plugin: 'java'
+		apply plugin: 'java-library'
 		apply plugin: 'org.xtext.builder'
 
 		«testLanguages»
@@ -54,6 +51,66 @@ class WhenModelsAreInDifferentProjects extends AbstractIntegrationTest {
 
 		downStreamProject.file('build/statemachine/main/shop/OrderStatus.java').shouldExist
 		downStreamProject.file('build/classes/java/main/shop/OrderStatus.class').shouldExist
+	}
+
+	@Test
+	def void theModelsOfAnApiDependencyAreHandedOn() {
+		downStreamProject.buildFile << '''
+			dependencies {
+				api project('«upStreamProject.path»')
+			}
+		'''
+
+		build(furtherDownStreamProject.path + ':generateXtext')
+	}
+
+	@Test
+	def void theModelsOfAnImplementationDependencyAreNotHandedOn() {
+		val result = buildAndFail(furtherDownStreamProject.path + ':generateXtext')
+
+		assertTrue(result.output.contains("Couldn't resolve reference to Type 'shop.Order'"))
+	}
+
+	private def getFurtherDownStreamProject() {
+		val project = createSubProject("furtherDownStream")
+		project.buildFile = '''
+			«javaProject»
+
+			dependencies {
+				implementation project('«downStreamProject.path»')
+			}
+		'''
+		project.createFile('src/main/resources/Return.dmodel', '''
+			package shop {
+				entity Return {
+					order: shop.Order
+				}
+			}
+		''')
+		project
+	}
+
+	@Test
+	def void aFolderThatATaskFillsWithModelsIsFilledFirst() {
+		upStreamProject.buildFile << '''
+			def writeCustomer = tasks.register('writeCustomer') {
+				def folder = layout.buildDirectory.dir('written-models')
+				outputs.dir(folder)
+				doLast {
+					folder.get().file('Customer.dmodel').asFile.text = 'package shop { entity Customer {} }'
+				}
+			}
+
+			xtext.sourceSets.main.sources.srcDir(writeCustomer)
+		'''
+		downStreamProject.createFile('src/main/resources/CustomerStatus.statemachine', '''
+			statemachine shop.CustomerStatus for shop.Customer
+
+			state active
+			end
+		''')
+
+		build(downStreamProject.path + ':generateXtext')
 	}
 
 	@Test

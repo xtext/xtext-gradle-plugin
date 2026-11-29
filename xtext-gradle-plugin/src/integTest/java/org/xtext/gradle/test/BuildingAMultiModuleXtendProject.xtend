@@ -32,6 +32,16 @@ class BuildingAMultiModuleXtendProject extends AbstractXtendIntegrationTest {
 
 
 	@Test
+	def void theModelsOfUpStreamProjectsAreNotBuiltWhenNoLanguageUsesThem() {
+		upStreamProject.createFile("src/main/java/A.xtend", '''class A {}''')
+		downStreamProject.createFile("src/main/java/B.xtend", '''class B extends A {}''')
+
+		val result = build("build")
+
+		assertNull(result.task(upStreamProject.path + ":xtextModelsJar"))
+	}
+
+	@Test
 	def void downStreamProjectsAreNotRebuiltWhenUpStreamClassesStayTheSame() {
 		val upStreamFile = upStreamProject.createFile("src/main/java/A.xtend", '''class A {}''')
 		downStreamProject.createFile("src/main/java/B.xtend", '''class B extends A {}''')

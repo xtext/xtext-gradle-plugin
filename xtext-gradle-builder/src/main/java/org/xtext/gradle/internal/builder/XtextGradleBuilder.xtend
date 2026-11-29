@@ -111,6 +111,9 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 	 * reads all of them.
 	 */
 	private def indexModelpath(GradleBuildRequest gradleRequest) {
+		if (gradleRequest.modelpathFileExtensions.empty) {
+			return
+		}
 		if (!gradleRequest.incremental) {
 			gradleRequest.dirtyModelpathEntries += gradleRequest.allModelpathEntries
 		}

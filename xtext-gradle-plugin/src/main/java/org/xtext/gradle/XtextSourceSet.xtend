@@ -32,4 +32,11 @@ interface XtextSourceSet extends Named {
 	 * as in testXtextTooling.
 	 */
 	def String getToolingConfigurationName()
+
+	/**
+	 * The name of the configuration with the projects and libraries whose models this source set can refer to.
+	 * It is xtextModels for the main source set. For the other source sets, the name of the source set comes first,
+	 * as in testXtextModels.
+	 */
+	def String getModelsConfigurationName()
 }

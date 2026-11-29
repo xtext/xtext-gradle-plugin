@@ -5,10 +5,6 @@ import org.junit.Test
 
 import static org.junit.Assert.*
 
-/**
- * The models are resources. A source set can refer to the resources of the source sets that it depends on. It cannot
- * refer to their sources.
- */
 class WhenModelsAreInDifferentSourceSets extends AbstractIntegrationTest {
 
 	File order
@@ -45,6 +41,35 @@ class WhenModelsAreInDifferentSourceSets extends AbstractIntegrationTest {
 
 		file('build/statemachine/test/shop/OrderStatus.java').shouldExist
 		file('build/classes/java/test/shop/OrderStatus.class').shouldExist
+	}
+
+	@Test
+	def void theModelsInEverySourceFolderCanBeReferredTo() {
+		buildFile << '''
+			xtext.sourceSets.main.sources.srcDir('src/main/models')
+		'''
+		createFile('src/main/java/Customer.dmodel', '''
+			package shop {
+				entity Customer {
+				}
+			}
+		''')
+		createFile('src/main/models/Shipment.dmodel', '''
+			package shop {
+				entity Shipment {
+				}
+			}
+		''')
+		createFile('src/test/resources/Delivery.dmodel', '''
+			package shop {
+				entity Delivery {
+					customer: shop.Customer
+					shipment: shop.Shipment
+				}
+			}
+		''')
+
+		build('testClasses')
 	}
 
 	@Test
@@ -97,6 +122,24 @@ class WhenModelsAreInDifferentSourceSets extends AbstractIntegrationTest {
 	}
 
 	@Test
+	def void aSourceSetThatDependsOnItsProjectCanReferToTheMainModels() {
+		buildFile << '''
+			dependencies {
+				unrelatedImplementation project(path)
+			}
+		'''
+		createFile('src/unrelated/resources/Shipment.dmodel', '''
+			package shop {
+				entity Shipment {
+					order: shop.Order
+				}
+			}
+		''')
+
+		build('unrelatedClasses')
+	}
+
+	@Test
 	def void aChangeToAMainModelRegeneratesTheTestModelsThatReferToIt() {
 		build('testClasses')
 		val snapshot = snapshot(projectDir)
@@ -125,26 +168,6 @@ class WhenModelsAreInDifferentSourceSets extends AbstractIntegrationTest {
 
 		order.delete
 		val result = buildAndFail('testClasses')
-
-		assertTrue(result.output.contains("Couldn't resolve reference to Entity 'shop.Order'"))
-	}
-
-	@Test
-	def void theLastMainModelCannotBeReferredToAfterItWasRemoved() {
-		build('testClasses')
-
-		order.delete
-		val result = buildAndFail('testClasses')
-
-		assertTrue(result.output.contains("Couldn't resolve reference to Entity 'shop.Order'"))
-	}
-
-	@Test
-	def void theLastMainModelCannotBeReferredToAfterItWasRemovedAndAllTasksRunAgain() {
-		build('testClasses')
-
-		order.delete
-		val result = buildAndFail('testClasses', '--rerun-tasks')
 
 		assertTrue(result.output.contains("Couldn't resolve reference to Entity 'shop.Order'"))
 	}

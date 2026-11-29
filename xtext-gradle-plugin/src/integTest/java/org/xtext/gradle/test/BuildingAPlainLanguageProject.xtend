@@ -121,6 +121,57 @@ class BuildingAPlainLanguageProject extends AbstractIntegrationTest {
 	}
 
 	@Test
+	def void aSourceSetCanReferToTheModelsOnItsModelpath() {
+		putMainModelsOnTheModelpathOfTheTests
+
+		build("generateTestXtext")
+
+		file('build/dmodel/test/DownStream.java').shouldExist
+	}
+
+	@Test
+	def void theModelsOfAFolderCannotBeReferredToAfterItWasRemoved() {
+		putMainModelsOnTheModelpathOfTheTests
+		build("generateTestXtext")
+
+		file('src/main/models/UpStream.dmodel').delete
+		file('src/main/models').delete
+		val result = buildAndFail("generateTestXtext")
+
+		assertTrue(result.output.contains("Couldn't resolve reference to Entity 'UpStream'"))
+	}
+
+	@Test
+	def void theModelsOfAFolderCannotBeReferredToAfterItWasRemovedAndAllTasksRunAgain() {
+		putMainModelsOnTheModelpathOfTheTests
+		build("generateTestXtext")
+
+		file('src/main/models/UpStream.dmodel').delete
+		file('src/main/models').delete
+		val result = buildAndFail("generateTestXtext", "--rerun-tasks")
+
+		assertTrue(result.output.contains("Couldn't resolve reference to Entity 'UpStream'"))
+	}
+
+	private def void putMainModelsOnTheModelpathOfTheTests() {
+		buildFile << '''
+			xtext.sourceSets {
+				test {
+					sources.srcDir 'src/test/models'
+				}
+			}
+
+			generateTestXtext.modelpath.from(xtext.sourceSets.main.sources.sourceDirectories)
+		'''
+		createFile('src/main/models/UpStream.dmodel', '''
+			entity UpStream {}
+		''')
+		createFile('src/test/models/DownStream.dmodel', '''
+			entity DownStream extends UpStream {}
+		''')
+	}
+
+	@Test
 	def void generateOnceFoldersAreNotCleanedByCleanBuilds() {
 		buildFile << '''xtext.languages.dmodel.generator.outlet.cleanAutomatically = false'''
 		file('src/main/models/com/example/HelloWorld.dmodel').content = '''

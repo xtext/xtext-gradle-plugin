@@ -12,6 +12,8 @@ import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.artifacts.Configuration
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.component.ProjectComponentIdentifier
+import org.gradle.api.attributes.AttributeContainer
 import org.gradle.api.attributes.Bundling
 import org.gradle.api.attributes.Category
 import org.gradle.api.attributes.LibraryElements
@@ -19,11 +21,14 @@ import org.gradle.api.attributes.Usage
 import org.gradle.api.attributes.java.TargetJvmEnvironment
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.FileCollection
+import org.gradle.api.file.FileTree
 import org.gradle.api.file.SourceDirectorySet
 import org.gradle.api.plugins.JavaPluginExtension
 import org.gradle.api.provider.Provider
 import org.gradle.api.specs.Spec
+import org.gradle.api.tasks.SourceSet
 import org.gradle.api.tasks.TaskProvider
+import org.gradle.api.tasks.bundling.Jar
 import org.gradle.api.tasks.compile.JavaCompile
 import org.gradle.language.jvm.tasks.ProcessResources
 import org.gradle.plugins.ide.eclipse.model.EclipseModel
@@ -35,11 +40,15 @@ import org.xtext.gradle.internal.CompilationStart
 import org.xtext.gradle.internal.EclipsePreferenceMapper
 import org.xtext.gradle.internal.DebugInfoSettings
 import org.xtext.gradle.internal.InstallDebugInfo
+import org.xtext.gradle.internal.LibrariesCanHaveModels
 import org.xtext.gradle.internal.MinimumVersions
 import org.xtext.gradle.internal.XtextBuilders
 import org.xtext.gradle.internal.XtextLibraries
 
 class XtextBuilderPlugin implements Plugin<Project> {
+
+	static val MODEL_JAR = "xtext-model-jar"
+	static val MODELS_JAR_TASK_NAME = "xtextModelsJar"
 
 	Project project
 	XtextExtension xtext
@@ -51,6 +60,7 @@ class XtextBuilderPlugin implements Plugin<Project> {
 
 		project.pluginManager.apply("base")
 		project.pluginManager.apply("jvm-ecosystem")
+		project.dependencies.attributesSchema.attribute(Usage.USAGE_ATTRIBUTE).compatibilityRules.add(LibrariesCanHaveModels)
 
 		xtext = project.extensions.create("xtext", XtextExtension);
 		xtext.version.convention(project.provider[findXtextVersionInUse])
@@ -64,6 +74,7 @@ class XtextBuilderPlugin implements Plugin<Project> {
 		createGeneratorTasks
 		configureDefaults
 		integrateWithJavaPlugin
+		letTestModelsReferToMainModels
 		integrateWithEclipsePlugin
 	}
 
@@ -81,6 +92,7 @@ class XtextBuilderPlugin implements Plugin<Project> {
 			]
 			(sourceSet.output as DefaultXtextSourceSetOutputs).builtBy(generatorTask)
 			setupXtextClasspath(sourceSet, generatorTask)
+			setupModelpath(sourceSet, generatorTask)
 		]
 	}
 
@@ -215,6 +227,87 @@ class XtextBuilderPlugin implements Plugin<Project> {
 		]
 	}
 
+	private def setupModelpath(XtextSourceSet sourceSet, TaskProvider<XtextGenerate> generatorTask) {
+		val models = project.configurations.create(sourceSet.modelsConfigurationName) [
+			description = '''The projects and libraries whose models the «sourceSet.name» source set can refer to.'''
+			canBeConsumed = false
+			attributes[describeAsModels]
+		]
+		generatorTask.configure [
+			modelpath.from(models)
+		]
+		if (sourceSet.name == "main") {
+			offerModels(sourceSet, models)
+		}
+	}
+
+	/**
+	 * Offers the models of a source set to the projects that depend on this one, as a jar of a variant of its own.
+	 * The jar only contains the files of the languages that use the model path. So the projects that read it do not
+	 * search all source folders of this one. The jar is the same on every machine. So the generators of those projects
+	 * can take their results from the build cache.
+	 */
+	private def offerModels(XtextSourceSet sourceSet, Configuration models) {
+		val modelsJar = project.tasks.register(MODELS_JAR_TASK_NAME, Jar) [
+			group = "build"
+			description = "Assembles a jar with the models that other projects can refer to."
+			archiveClassifier.set("models")
+			preserveFileTimestamps = false
+			reproducibleFileOrder = true
+			from([modelsIn(sourceSet)] as Callable<FileTree>)
+		]
+		project.configurations.create("xtextModelElements") [
+			description = "The models that other projects can refer to."
+			canBeResolved = false
+			extendsFrom(models)
+			attributes[describeAsModelJar]
+			outgoing.artifact(modelsJar)
+		]
+	}
+
+	private def FileTree modelsIn(XtextSourceSet sourceSet) {
+		val patterns = modelFileExtensions.map["**/*." + it]
+		sourceSet.sources.matching [
+			if (patterns.empty) {
+				exclude("**")
+			} else {
+				include(patterns)
+			}
+		]
+	}
+
+	private def Set<String> getModelFileExtensions() {
+		xtext.languages.filter[usesModelpath.get].map[fileExtensions.get].flatten.toSet
+	}
+
+	/**
+	 * Describes the models of a library, in whatever form they come.
+	 * Gradle takes the jar of a library that does not offer its models.
+	 */
+	private def void describeAsModels(AttributeContainer attributes) {
+		val objects = project.objects
+		attributes.attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage, LibrariesCanHaveModels.MODELS))
+		attributes.attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category, Category.LIBRARY))
+	}
+
+	private def void describeAsModelJar(AttributeContainer attributes) {
+		describeAsModels(attributes)
+		attributes.attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE, project.objects.named(LibraryElements, MODEL_JAR))
+	}
+
+	/**
+	 * The model jars of the projects on the compile classpath of a Java source set.
+	 * This leaves out a project that does not offer one, and does not search its Java jar for models.
+	 */
+	private def FileCollection modelsOnTheCompileClasspath(SourceSet javaSourceSet) {
+		project.configurations.getByName(javaSourceSet.compileClasspathConfigurationName).incoming.artifactView [
+			withVariantReselection
+			lenient = true
+			componentFilter[it instanceof ProjectComponentIdentifier]
+			attributes[describeAsModelJar]
+		].files
+	}
+
 	private def void resolveAsRuntimeClasspath(Configuration configuration) {
 		val objects = project.objects
 		configuration.canBeConsumed = false
@@ -326,9 +419,21 @@ class XtextBuilderPlugin implements Plugin<Project> {
 						options.release.convention(javaCompile.flatMap[options.release])
 						javaCompiler.convention(javaCompile.flatMap[it.javaCompiler])
 						classpath.from(project.provider[javaSourceSet.compileClasspath])
-						modelpath.from(project.provider[javaSourceSet.compileClasspath])
+						modelpath.from(modelsOnTheCompileClasspath(javaSourceSet))
 					]
 				]
+			]
+		]
+	}
+
+	/**
+	 * The Java plugin lets the tests of a project use its main code. The same holds for the models.
+	 */
+	private def letTestModelsReferToMainModels() {
+		project.pluginManager.withPlugin("java") [
+			val testGenerator = xtext.sourceSets.getByName(SourceSet.TEST_SOURCE_SET_NAME).generatorTaskName
+			project.tasks.named(testGenerator, XtextGenerate).configure [
+				modelpath.from(project.tasks.named(MODELS_JAR_TASK_NAME))
 			]
 		]
 	}

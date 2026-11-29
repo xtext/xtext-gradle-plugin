@@ -98,7 +98,8 @@ abstract class XtextGenerate extends DefaultTask {
 	abstract def ConfigurableFileCollection getClasspath()
 
 	/**
-	 * The folders and archives with the models that the sources can refer to.
+	 * The folders and archives with the models that the sources can refer to. The task only reads it when one of the
+	 * languages uses the model path. Otherwise Gradle does not even build its models.
 	 */
 	@Internal
 	abstract def ConfigurableFileCollection getModelpath()
@@ -190,8 +191,10 @@ abstract class XtextGenerate extends DefaultTask {
 			it.containerHandle = this.containerHandle
 			allFiles += sources.files
 			allClasspathEntries += classpath.files
-			allModelpathEntries += modelpath.files
 			it.modelpathFileExtensions += this.modelpathFileExtensions
+			if (!it.modelpathFileExtensions.empty) {
+				allModelpathEntries += modelpath.files
+			}
 			val compiler = javaCompiler.orNull
 			if (compiler !== null) {
 				javaHome = compiler.metadata.installationPath.asFile
@@ -213,15 +216,12 @@ abstract class XtextGenerate extends DefaultTask {
 
 	private def List<FileCollection> readFromModelpath() {
 		val patterns = modelpathFileExtensions.map["**/*." + it]
+		if (patterns.empty) {
+			return emptyList
+		}
 		modelpath.files.map [ modelpathEntry |
 			val entry = modelpath.filter(new IsEntry(modelpathEntry))
-			val modelsInFolder = entry.asFileTree.matching [
-				if (patterns.empty) {
-					exclude("**")
-				} else {
-					include(patterns)
-				}
-			]
+			val modelsInFolder = entry.asFileTree.matching[include(patterns)]
 			#[entry.filter(new IsArchive), modelsInFolder]
 		].flatten.toList
 	}

@@ -45,6 +45,14 @@ class DefaultXtextSourceSet implements XtextSourceSet {
 		}
 	}
 
+	override getModelsConfigurationName() {
+		if (name == "main") {
+			"xtextModels"
+		} else {
+			name + "XtextModels"
+		}
+	}
+
 	override String toString() {
 		"Xtext source set '" + name + "'"
 	}
