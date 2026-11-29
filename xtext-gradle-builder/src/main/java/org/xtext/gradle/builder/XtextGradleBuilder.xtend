@@ -8,7 +8,6 @@ import com.google.common.io.Files
 import com.google.inject.Guice
 import java.io.Closeable
 import java.io.File
-import java.net.URLClassLoader
 import java.util.List
 import java.util.Set
 import java.util.concurrent.ConcurrentHashMap
@@ -188,7 +187,7 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 	}
 
 	private def getJvmTypesLoader(GradleBuildRequest gradleRequest) {
-		new URLClassLoader(gradleRequest.allClasspathEntries.map[toURI.toURL])
+		new NonCachingURLClassLoader(gradleRequest.allClasspathEntries.map[toURI.toURL], ClassLoader.systemClassLoader)
 	}
 
 	private def cleanup(GradleBuildRequest gradleRequest, BuildRequest request) {
