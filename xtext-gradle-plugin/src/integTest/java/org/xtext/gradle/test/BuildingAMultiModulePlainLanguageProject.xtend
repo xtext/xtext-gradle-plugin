@@ -66,6 +66,20 @@ class BuildingAMultiModulePlainLanguageProject extends AbstractIntegrationTest {
 	}
 
 	@Test
+	def void theDownStreamCodeIsKeptWhenAnUpStreamChangeBreaksIt() {
+		val upStream = upStreamProject.createFile("src/main/models/A.dmodel", '''entity A {}''')
+		downStreamProject.createFile("src/main/models/B.dmodel", '''entity B extends A {}''')
+		build("generateXtext")
+		val generated = downStreamProject.file('build/dmodel/main/B.java')
+		val original = generated.contentAsString
+
+		upStream.content = '''entity Renamed {}'''
+		buildAndFail("generateXtext")
+
+		generated.shouldContain(original)
+	}
+
+	@Test
 	def void downStreamModelsCannotBeReferencedUpStream() {
 		val upStream = upStreamProject.createFile("src/main/models/A.dmodel", '''entity A {}''')
 		downStreamProject.createFile("src/main/models/B.dmodel", '''entity B extends A {}''')

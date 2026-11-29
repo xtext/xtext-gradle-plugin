@@ -17,6 +17,7 @@ public class GradleBuildRequest {
 	private String projectName;
 	private boolean incremental;
 	private File indexFile;
+	private File temporaryDir;
 	private final Set<File> allFiles = Sets.newHashSet();
 	private final Set<File> dirtyFiles = Sets.newHashSet();
 	private final Set<File> deletedFiles = Sets.newHashSet();
@@ -46,6 +47,17 @@ public class GradleBuildRequest {
 
 	public void setIndexFile(File indexFile) {
 		this.indexFile = indexFile;
+	}
+
+	/**
+	 * Where the builder can keep files while it builds.
+	 */
+	public File getTemporaryDir() {
+		return temporaryDir;
+	}
+
+	public void setTemporaryDir(File temporaryDir) {
+		this.temporaryDir = temporaryDir;
 	}
 
 	public Set<File> getAllFiles() {

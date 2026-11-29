@@ -9,6 +9,8 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -94,13 +96,18 @@ public class IndexFile {
 		}
 	}
 
+	/**
+	 * Writes the index to a temporary file first and then replaces the old one. If writing fails, the old one stays.
+	 */
 	public static void write(File file, URI projectDir, List<ModelpathEntry> modelpath, IndexState state)
 			throws IOException {
 		file.getParentFile().mkdirs();
-		try (Writer writer = new Writer(file, projectDir, modelpath)) {
+		File temporary = new File(file.getPath() + ".tmp");
+		try (Writer writer = new Writer(temporary, projectDir, modelpath)) {
 			writer.writeHeader();
 			writer.writeIndexState(state);
 		}
+		Files.move(temporary.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
 	}
 
 	/**

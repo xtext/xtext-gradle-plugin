@@ -199,6 +199,7 @@ abstract class XtextGenerate extends DefaultTask {
 			it.projectName = this.projectName
 			it.projectDir = this.projectDir
 			it.indexFile = this.indexFile.get.asFile
+			it.temporaryDir = this.temporaryDir
 			allFiles += sources.files
 			allClasspathEntries += classpath.files
 			it.modelpathFileExtensions += this.modelpathFileExtensions

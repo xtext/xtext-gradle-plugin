@@ -65,34 +65,43 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 
 		val modelpath = indexModelpath(gradleRequest)
 		val stateOfGeneratedCode = if (gradleRequest.incremental) findStateOfGeneratedCode(gradleRequest, modelpath)
+		val outlets = gradleRequest.generatorConfigsByLanguage.values.map[outputConfigs].flatten.toList
+		val transaction = new GeneratedFilesTransaction(new File(gradleRequest.temporaryDir, "stash"), outlets.map[target])
 
-		val request = new BuildRequest => [
-			baseDir = createFolderURI(gradleRequest.projectDir)
+		try {
+			val request = new BuildRequest => [
+				baseDir = createFolderURI(gradleRequest.projectDir)
+				if (stateOfGeneratedCode === null) {
+					dirtyFiles = gradleRequest.allFiles.map[URI.createFileURI(absolutePath)].toList
+					state = new IndexState
+				} else {
+					dirtyFiles = gradleRequest.dirtyFiles.map[URI.createFileURI(absolutePath)].toList
+					deletedFiles = gradleRequest.deletedFiles.map[URI.createFileURI(absolutePath)].toList
+					state = stateOfGeneratedCode
+					addMovedFiles(gradleRequest)
+				}
+
+				afterValidate = validator
+
+				preparResourceSet(SOURCES, state.resourceDescriptions, gradleRequest)
+				resourceSet.URIConverter.URIHandlers.add(0, transaction.URIHandler)
+			]
+
 			if (stateOfGeneratedCode === null) {
-				dirtyFiles = gradleRequest.allFiles.map[URI.createFileURI(absolutePath)].toList
-				state = new IndexState
-			} else {
-				dirtyFiles = gradleRequest.dirtyFiles.map[URI.createFileURI(absolutePath)].toList
-				deletedFiles = gradleRequest.deletedFiles.map[URI.createFileURI(absolutePath)].toList
-				state = stateOfGeneratedCode
-				addMovedFiles(gradleRequest)
+				transaction.clean(outlets.filter[cleanAutomatically].map[target].toList)
+			}
+			val result = doBuild(request)
+
+			if(!validator.isErrorFree) {
+				throw new GradleException(validator.failureMessage)
 			}
 
-			afterValidate = validator
-
-			preparResourceSet(SOURCES, state.resourceDescriptions, gradleRequest)
-		]
-
-		if (stateOfGeneratedCode === null) {
-			doClean(gradleRequest)
+			IndexFile.write(gradleRequest.indexFile, request.baseDir, modelpath, result.indexState)
+		} catch (Throwable failure) {
+			transaction.rollback
+			throw failure
 		}
-		val result = doBuild(request)
-
-		if(!validator.isErrorFree) {
-			throw new GradleException(validator.failureMessage)
-		}
-
-		IndexFile.write(gradleRequest.indexFile, request.baseDir, modelpath, result.indexState)
+		transaction.commit
 	}
 
 	/**
@@ -207,19 +216,6 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 		} finally {
 			cleanup(request)
 		}
-	}
-
-	private def doClean(GradleBuildRequest request) {
-		request.generatorConfigsByLanguage.values.map[outputConfigs].flatten.filter[cleanAutomatically].map[target].forEach [
-			deleteRecursive
-		]
-	}
-
-	private def void deleteRecursive(File file) {
-		if(file.isDirectory) {
-			file.listFiles.forEach[deleteRecursive]
-		}
-		file.delete
 	}
 
 	private def getJvmTypesLoader(GradleBuildRequest gradleRequest) {
