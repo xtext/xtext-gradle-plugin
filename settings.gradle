@@ -4,4 +4,4 @@ plugins {
 
 rootProject.name = 'xtext-gradle-plugin-root'
 
-include 'xtext-gradle-protocol', 'xtext-gradle-builder', 'xtext-gradle-plugin'
+include 'xtext-gradle-protocol', 'xtext-gradle-builder', 'xtext-gradle-plugin', 'xtext-gradle-test-languages'

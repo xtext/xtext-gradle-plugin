@@ -57,6 +57,9 @@ configurations {
 	protocol {
 		transitive = false
 	}
+	testLanguages {
+		transitive = false
+	}
 	compileClasspath {
 		extendsFrom protocol
 	}
@@ -79,6 +82,7 @@ dependencies {
 	implementation 'org.eclipse.platform:org.eclipse.equinox.common:3.8.0'
 	implementation 'org.osgi:org.osgi.framework:1.8.0'
 	protocol project(':xtext-gradle-protocol')
+	testLanguages project(':xtext-gradle-test-languages')
 	testImplementation gradleApi()
 	testImplementation 'org.ow2.asm:asm:9.11.1'
 }
@@ -106,8 +110,11 @@ processResources {
 
 tasks.withType(Test).configureEach {
 	def testkitDir = System.getenv("CI") ? gradle.gradleUserHomeDir : "$rootDir/testkit-dir"
+	def testLanguages = configurations.testLanguages
 	systemProperty 'gradle.project.version', version
 	systemProperty 'org.gradle.testkit.dir', testkitDir
+	inputs.files(testLanguages).withPropertyName('testLanguages').withNormalizer(ClasspathNormalizer)
+	jvmArgumentProviders.add({ ["-Dtest.languages=${testLanguages.asPath}".toString()] } as CommandLineArgumentProvider)
 }
 
 def integrationTest = { String name, String gradleVersion, String xtextVersion, String javaVersion ->

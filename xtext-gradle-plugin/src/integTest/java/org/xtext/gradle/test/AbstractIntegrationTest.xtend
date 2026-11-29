@@ -14,6 +14,7 @@ abstract class AbstractIntegrationTest {
 	protected extension ProjectUnderTest rootProject
 
 	final static String XTEXT_VERSION = System.getProperty("xtext.version", MinimumVersions.XTEXT)
+	final static String TEST_LANGUAGES = System.getProperty("test.languages")
 
 	@Before
 	def void setup() {
@@ -34,6 +35,30 @@ abstract class AbstractIntegrationTest {
 	protected def CharSequence getRepositories() '''
 		repositories {
 			mavenCentral()
+		}
+	'''
+
+	/**
+	 * Adds the languages of the xtext-gradle-test-languages project. An entity of the domain model language can use
+	 * a state machine as the type of a feature. A state machine names the entity whose state it tracks.
+	 */
+	protected def CharSequence getTestLanguages() '''
+		dependencies {
+			xtextLanguages files(«TEST_LANGUAGES.split(File.pathSeparator).map["'" + replace("\\", "/") + "'"].join(", ")»)
+		}
+
+		xtext {
+			version = '«xtextVersion»'
+			languages {
+				dmodel {
+					setup = 'org.example.domainmodel.DomainmodelStandaloneSetup'
+					generator.outlet.producesJava = true
+				}
+				statemachine {
+					setup = 'org.example.statemachine.StatemachineStandaloneSetup'
+					generator.outlet.producesJava = true
+				}
+			}
 		}
 	'''
 

@@ -1,0 +1,47 @@
+module org.example.statemachine.GenerateStatemachine
+
+import org.eclipse.xtext.xtext.generator.*
+import org.eclipse.xtext.xtext.generator.model.project.*
+
+var rootPath = ".."
+var baseName = "xtext-gradle-test-languages"
+
+Workflow {
+
+	component = XtextGenerator {
+		configuration = {
+			project = StandardProjectConfig {
+				baseName = baseName
+				rootPath = rootPath
+				runtime = {
+					src = "${rootPath}/${baseName}/src/main/java"
+					srcGen = "${rootPath}/${baseName}/build/statemachine/src-gen"
+					ecoreModel = "${rootPath}/${baseName}/build/statemachine/model"
+				}
+			}
+			code = {
+				encoding = "UTF-8"
+				lineDelimiter = "\n"
+				preferXtendStubs = false
+			}
+		}
+		language = StandardLanguage {
+			name = "org.example.statemachine.Statemachine"
+			fileExtensions = "statemachine"
+			referencedResource = "platform:/resource/${baseName}/build/domainmodel/model/Domainmodel.genmodel"
+
+			generator = {
+				generateXtendStub = true
+			}
+			serializer = {
+				generateStub = false
+			}
+			scopeProvider = {
+				generateStub = false
+			}
+			validator = {
+				generateStub = false
+			}
+		}
+	}
+}

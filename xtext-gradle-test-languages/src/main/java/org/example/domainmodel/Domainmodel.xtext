@@ -1,0 +1,40 @@
+/*
+ * The language of the "15 Minutes Tutorial" of the Xtext documentation.
+ */
+grammar org.example.domainmodel.Domainmodel with org.eclipse.xtext.common.Terminals
+
+generate domainmodel "http://www.example.org/domainmodel/Domainmodel"
+
+Domainmodel:
+	(elements+=AbstractElement)*;
+
+PackageDeclaration:
+	'package' name=QualifiedName '{'
+		(elements+=AbstractElement)*
+	'}';
+
+AbstractElement:
+	PackageDeclaration | Type | Import;
+
+QualifiedName:
+	ID ('.' ID)*;
+
+Import:
+	'import' importedNamespace=QualifiedNameWithWildcard;
+
+QualifiedNameWithWildcard:
+	QualifiedName '.*'?;
+
+Type:
+	DataType | Entity;
+
+DataType:
+	'datatype' name=ID;
+
+Entity:
+	'entity' name=ID ('extends' superType=[Entity|QualifiedName])? '{'
+		(features+=Feature)*
+	'}';
+
+Feature:
+	(many?='many')? name=ID ':' type=[Type|QualifiedName];
