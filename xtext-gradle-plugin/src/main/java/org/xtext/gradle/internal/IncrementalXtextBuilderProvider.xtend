@@ -1,18 +1,15 @@
 package org.xtext.gradle.internal
 
-import com.google.common.io.Files
-import com.google.common.io.Resources
 import java.io.Closeable
 import java.io.File
 import java.net.URLClassLoader
+import java.util.Collection
 import java.util.List
 import java.util.Map
-import java.util.ServiceLoader
 import java.util.Set
 import org.eclipse.xtend.lib.annotations.Data
 import org.gradle.api.logging.Logging
 import org.xtext.gradle.internal.protocol.IncrementalXtextBuilder
-import org.xtext.gradle.internal.protocol.IncrementalXtextBuilderFactory
 
 /**
  * Holds the builders of this JVM. Each builder is for a set of languages, an encoding and an Xtext classpath.
@@ -25,16 +22,8 @@ import org.xtext.gradle.internal.protocol.IncrementalXtextBuilderFactory
 class IncrementalXtextBuilderProvider {
 	static val LOGGER = Logging.getLogger(IncrementalXtextBuilderProvider)
 
-	static val builderJar = {
-		val jar = File.createTempFile("xtext-gradle-builder", "jar")
-		jar.deleteOnExit
-		Resources.asByteSource(IncrementalXtextBuilderProvider.classLoader.getResource("xtext-gradle-builder.jar")).copyTo(
-			Files.asByteSink(jar))
-		jar
-	}
-
 	public static val INSTANCE = new IncrementalXtextBuilderProvider[languageSetups, encoding, xtextClasspath|
-		createBuilder(languageSetups, encoding, (xtextClasspath + #[builderJar]).toSet)
+		createBuilder(languageSetups, encoding, xtextClasspath)
 	]
 
 	val (Set<String>, String, Set<File>)=>IncrementalXtextBuilder factory
@@ -95,19 +84,33 @@ class IncrementalXtextBuilderProvider {
 		List<Pair<String, Long>> xtextClasspath
 	}
 
-	private static def createBuilder(Set<String> languageSetups, String encoding, Set<File> builderClasspath) {
-		val loader = ServiceLoader.load(IncrementalXtextBuilderFactory, getBuilderClassLoader(builderClasspath))
-		val providers = loader.iterator
-		if (!providers.hasNext) {
-			throw new IllegalStateException('''No «IncrementalXtextBuilderFactory.name» found on the classpath''')
-		}
-		providers.next.get(languageSetups, encoding)
+	private static def createBuilder(Set<String> languageSetups, String encoding, Set<File> xtextClasspath) {
+		val loader = new BuilderClassLoader(xtextClasspath)
+		val builderClass = loader.loadClass("org.xtext.gradle.internal.builder.XtextGradleBuilder")
+		builderClass.getConstructor(Set, String).newInstance(languageSetups, encoding) as IncrementalXtextBuilder
 	}
 
-	private static def getBuilderClassLoader(Set<File> builderClasspath) {
-		val parent = IncrementalXtextBuilderProvider.classLoader
-		val filtered = new FilteringClassLoader(parent,
-			#["org.gradle", "org.apache.log4j", "org.slf4j", "org.xtext.gradle"])
-		new URLClassLoader(builderClasspath.map[toURI.toURL], filtered)
+	/**
+	 * Loads the builder together with the Xtext version of the build. The classes of the builder are part of the plugin
+	 * jar. They are in a folder of their own, so that the plugin cannot load them itself. The builder shares some
+	 * classes with the plugin: the protocol between both, logging and the Gradle API. It loads these from the class
+	 * loader of the plugin.
+	 */
+	private static class BuilderClassLoader extends URLClassLoader {
+		static val BUILDER_CLASSES = "xtext-gradle-builder/"
+
+		new(Collection<File> xtextClasspath) {
+			super(xtextClasspath.map[toURI.toURL], new FilteringClassLoader(IncrementalXtextBuilderProvider.classLoader,
+				#["org.gradle", "org.apache.log4j", "org.slf4j", "org.xtext.gradle.internal.protocol"]))
+		}
+
+		override protected findClass(String name) throws ClassNotFoundException {
+			val classFile = IncrementalXtextBuilderProvider.classLoader.getResource(BUILDER_CLASSES + name.replace('.', '/') + ".class")
+			if (classFile === null) {
+				return super.findClass(name)
+			}
+			val bytes = classFile.openStream.readAllBytes
+			defineClass(name, bytes, 0, bytes.length)
+		}
 	}
 }
