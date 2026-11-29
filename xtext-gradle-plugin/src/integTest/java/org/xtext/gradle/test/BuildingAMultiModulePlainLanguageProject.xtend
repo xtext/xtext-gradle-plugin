@@ -5,7 +5,6 @@ import org.xtext.gradle.test.GradleBuildTester.ProjectUnderTest
 
 import static org.junit.Assert.*
 
-//TODO use a different language than Xtend
 class BuildingAMultiModulePlainLanguageProject extends AbstractIntegrationTest {
 
 	ProjectUnderTest upStreamProject
@@ -30,26 +29,15 @@ class BuildingAMultiModulePlainLanguageProject extends AbstractIntegrationTest {
 
 		configurations.create('compile')
 
-		dependencies {
-			compile 'org.eclipse.xtext:org.eclipse.xtend.lib:«xtextVersion»'
-			xtextLanguages 'org.eclipse.xtext:org.eclipse.xtend.core:«xtextVersion»'
-		}
+		«testLanguages»
 
-		xtext {
-			version = '«xtextVersion»'
-			languages {
-				xtend {
-					setup = 'org.eclipse.xtend.core.XtendStandaloneSetup'
-				}
-			}
-			sourceSets {
-				main {
-					sources.srcDir 'src/main/java'
-				}
+		xtext.sourceSets {
+			main {
+				sources.srcDir 'src/main/models'
 			}
 		}
 
-		generateXtext.classpath .from(configurations.compile)
+		generateXtext.classpath.from(configurations.compile)
 
 		task jar(type:Jar) {
 			from(xtext.sourceSets.main.sources)
@@ -62,9 +50,41 @@ class BuildingAMultiModulePlainLanguageProject extends AbstractIntegrationTest {
 
 	@Test
 	def void upStreamModelsCanBeReferenced() {
-		upStreamProject.createFile("src/main/java/A.xtend", '''class A {}''')
-		downStreamProject.createFile("src/main/java/B.xtend", '''class B extends A {}''')
+		upStreamProject.createFile("src/main/models/A.dmodel", '''entity A {}''')
+		downStreamProject.createFile("src/main/models/B.dmodel", '''entity B extends A {}''')
+		downStreamProject.createFile("src/main/models/AStatus.statemachine", '''
+			statemachine AStatus for A
+
+			state initial
+			end
+		''')
 		build("generateXtext")
+	}
+
+	@Test
+	def void downStreamModelsCannotBeReferencedUpStream() {
+		val upStream = upStreamProject.createFile("src/main/models/A.dmodel", '''entity A {}''')
+		downStreamProject.createFile("src/main/models/B.dmodel", '''entity B extends A {}''')
+		build("generateXtext")
+
+		upStream.content = '''entity A extends B {}'''
+		val result = buildAndFail("generateXtext")
+
+		assertTrue(result.output.contains("Couldn't resolve reference to Entity 'B'"))
+	}
+
+	@Test
+	def void modelsOfAProjectThatIsNotADependencyCannotBeReferenced() {
+		val unrelatedProject = createSubProject("unrelated")
+		unrelatedProject.buildFile = plainLanguageProject
+		upStreamProject.createFile("src/main/models/A.dmodel", '''entity A {}''')
+		val unrelated = unrelatedProject.createFile("src/main/models/C.dmodel", '''entity C {}''')
+		build("generateXtext")
+
+		unrelated.content = '''entity C extends A {}'''
+		val result = buildAndFail("generateXtext")
+
+		assertTrue(result.output.contains("Couldn't resolve reference to Entity 'A'"))
 	}
 
 	@Test
@@ -98,22 +118,24 @@ class BuildingAMultiModulePlainLanguageProject extends AbstractIntegrationTest {
 
 	@Test
 	def void generatorOnlyRunsForLocalModels() {
-		upStreamProject.createFile("src/main/java/A.xtend", '''class A {}''')
-		downStreamProject.createFile("src/main/java/B.xtend", '''class B extends A {}''')
+		upStreamProject.createFile("src/main/models/A.dmodel", '''entity A {}''')
+		downStreamProject.createFile("src/main/models/B.dmodel", '''entity B extends A {}''')
 		build("generateXtext")
-		val outputs = downStreamProject.file("build/xtend/main").listFiles
+		val outputs = downStreamProject.file("build/dmodel/main").listFiles
 		assertTrue(!outputs.exists[name.equals("A.java")])
 	}
 
 	@Test
 	def void upStreamChangesArePickedUpDownStream() {
-		val upStream = upStreamProject.createFile("src/main/java/A.xtend", '''class A {}''')
-		downStreamProject.createFile("src/main/java/B.xtend", '''class B extends A {}''')
+		val upStream = upStreamProject.createFile("src/main/models/A.dmodel", '''entity A {}''')
+		downStreamProject.createFile("src/main/models/B.dmodel", '''entity B extends A {}''')
 		build("generateXtext")
 		val snapshot = snapshot(downStreamProject.projectDir)
 
 		upStream.content = '''
-			class A implements Cloneable {}
+			entity A {
+				self: A
+			}
 		'''
 		build("generateXtext", "-i")
 		snapshot.assertChangedClasses("B")
