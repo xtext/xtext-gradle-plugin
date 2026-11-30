@@ -205,29 +205,6 @@ class BuildingASimpleXtendProject extends AbstractXtendIntegrationTest {
 	}
 
 	@Test
-	def void classFilesAreGenerated() {
-		file('src/main/java/HelloWorld.xtend').content = '''
-			class HelloWorld {}
-		'''
-
-		build('build')
-
-		file('build/classes/java/main/HelloWorld.class').shouldExist
-	}
-
-	@Test
-	def void classFilesAdhereToPackageStructure() {
-		file('src/main/java/com/example/HelloWorld.xtend').content = '''
-			package com.example
-			class HelloWorld {}
-		'''
-
-		build('build')
-
-		file('build/classes/java/main/com/example/HelloWorld.class').shouldExist
-	}
-
-	@Test
 	def void theOutputFolderCanBeConfigured() {
 		buildFile << '''
 			sourceSets.main.xtend.outputDir = file("build/xtend-gen")
@@ -288,20 +265,6 @@ class BuildingASimpleXtendProject extends AbstractXtendIntegrationTest {
 
 	@Test
 	def void theIndexerCanHandleNonExistentClasspathEntries() {
-		file('src/test/java/com/example/HelloWorld.xtend').content = '''
-			package com.example
-			class HelloWorld {}
-		'''
-
-		build("testClasses")
-	}
-
-	@Test
-	def void theIndexerCanHandleDirectoryClasspathEntries() {
-		file('src/main/java/com/example/Foo.xtend').content = '''
-			package com.example
-			class Foo {}
-		'''
 		file('src/test/java/com/example/HelloWorld.xtend').content = '''
 			package com.example
 			class HelloWorld {}

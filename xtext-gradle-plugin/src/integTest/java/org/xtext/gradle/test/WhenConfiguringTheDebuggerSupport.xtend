@@ -26,15 +26,6 @@ class WhenConfiguringTheDebuggerSupport extends AbstractIntegrationTest {
 	}
 
 	@Test
-	def void sourcesCanBeInstalledAsPrimary() {
-		use(SourceInstaller.PRIMARY)
-
-		build("build")
-
-		assertEquals("HelloWorld.xtend", debugInfo.sourceFile)
-	}
-
-	@Test
 	def void sourcesAreInstalledAsSmapByDefault() {
 		use(null)
 

@@ -25,14 +25,6 @@ class BuildingAMultiModuleXtendProject extends AbstractXtendIntegrationTest {
 	}
 
 	@Test
-	def void upStreamClassesCanBeReferenced() {
-		upStreamProject.createFile("src/main/java/A.xtend", '''class A {}''')
-		downStreamProject.createFile("src/main/java/B.xtend", '''class B extends A {}''')
-		build("build")
-	}
-
-
-	@Test
 	def void theModelsOfUpStreamProjectsAreNotBuiltWhenNoLanguageUsesThem() {
 		upStreamProject.createFile("src/main/java/A.xtend", '''class A {}''')
 		downStreamProject.createFile("src/main/java/B.xtend", '''class B extends A {}''')

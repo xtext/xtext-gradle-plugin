@@ -183,7 +183,7 @@ class BuildingAPlainLanguageProject extends AbstractIntegrationTest {
 	}
 
 	@Test
-	def void generateOnceFoldersAreNotCleanedByCleanBuilds() {
+	def void generateOnceFoldersAreNotCleanedByCleanBuildsOrCleanTasks() {
 		buildFile << '''xtext.languages.dmodel.generator.outlet.cleanAutomatically = false'''
 		file('src/main/models/com/example/HelloWorld.dmodel').content = '''
 			package com.example {
@@ -197,7 +197,9 @@ class BuildingAPlainLanguageProject extends AbstractIntegrationTest {
 		'''
 
 		build('generateXtext')
+		staleFile.shouldExist
 
+		build('cleanGenerateXtext')
 		staleFile.shouldExist
 	}
 
@@ -216,25 +218,6 @@ class BuildingAPlainLanguageProject extends AbstractIntegrationTest {
 		sourceFile << "//change"
 		build('generateXtext')
 		snapshot.assertChangedClasses()
-	}
-
-	@Test
-	def void generateOnceFoldersAreNotCleanedByGradleClean() {
-		buildFile << '''xtext.languages.dmodel.generator.outlet.cleanAutomatically = false'''
-		file('src/main/models/com/example/HelloWorld.dmodel').content = '''
-			package com.example {
-				entity HelloWorld {}
-			}
-		'''
-		val staleFile = file('build/dmodel/main/com/example/Foo.java')
-		staleFile.content = '''
-			package com.example;
-			public class Foo {}
-		'''
-
-		build('cleanGenerateXtext')
-
-		staleFile.shouldExist
 	}
 
 	@Test

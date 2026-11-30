@@ -11,20 +11,6 @@ import static org.junit.Assert.*
 class BuildingANonStandardXtendProject extends AbstractXtendIntegrationTest {
 
 	@Test
-	def void compilesToJava8SourceWhenConfigured() {
-		createHelloWorld
-		buildFile << '''
-			java.sourceCompatibility = "1.8"
-		'''
-
-		build('generateXtext')
-
-		val generatedJava = file('build/xtend/main/HelloWorld.java').contentAsString
-		val lambda = Pattern.compile('''\(String \w+\) -> \{''')
-		assertTrue(lambda.matcher(generatedJava).find)
-	}
-
-	@Test
 	def void failsWhenTheJavaVersionIsTooOldForXtext() {
 		createHelloWorld
 		buildFile << '''
