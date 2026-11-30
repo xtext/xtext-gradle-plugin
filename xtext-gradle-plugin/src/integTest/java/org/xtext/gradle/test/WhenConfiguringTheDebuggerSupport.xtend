@@ -154,6 +154,64 @@ class WhenConfiguringTheDebuggerSupport extends AbstractIntegrationTest {
 		assertTrue(debugInfo.sourceMap.contains("HelloWorld.xtend"))
 	}
 
+	@Test
+	def void sourceMapsAreInstalledIntoClassesInPackagesAndIntoNestedClasses() {
+		use(SourceInstaller.SMAP)
+		createClassesInAPackage
+
+		build("testClasses")
+
+		assertTrue(debugInfo("main/org/example/Outer.class").sourceMap.contains("Outer.xtend"))
+		assertTrue(debugInfo("main/org/example/Outer$Inner.class").sourceMap.contains("Outer.xtend"))
+		assertTrue(debugInfo("test/org/example/OuterTest.class").sourceMap.contains("OuterTest.xtend"))
+	}
+
+	@Test
+	def void primarySourcesAreInstalledIntoClassesInPackagesAndIntoNestedClasses() {
+		use(SourceInstaller.PRIMARY)
+		createClassesInAPackage
+
+		build("testClasses")
+
+		assertEquals("Outer.xtend", debugInfo("main/org/example/Outer.class").sourceFile)
+		assertEquals("Outer.xtend", debugInfo("main/org/example/Outer$Inner.class").sourceFile)
+		assertEquals("OuterTest.xtend", debugInfo("test/org/example/OuterTest.class").sourceFile)
+	}
+
+	@Test
+	def void debugInformationIsInstalledWhenTheCompilerRunsInAnotherGradleInvocation() {
+		use(SourceInstaller.SMAP)
+		createClassesInAPackage
+
+		build("generateXtext")
+		build("compileJava")
+
+		assertTrue(debugInfo("main/org/example/Outer.class").sourceMap.contains("Outer.xtend"))
+	}
+
+	private def void createClassesInAPackage() {
+		createFile("src/main/java/org/example/Outer.xtend", '''
+			package org.example
+
+			class Outer {
+				static class Inner {
+					def String greet() {
+						"Hello"
+					}
+				}
+			}
+		''')
+		createFile("src/test/java/org/example/OuterTest.xtend", '''
+			package org.example
+
+			class OuterTest {
+				def String greet() {
+					new Outer.Inner().greet
+				}
+			}
+		''')
+	}
+
 	private def void use(SourceInstaller sourceInstaller) {
 		buildFile << '''
 			apply plugin: 'java'
@@ -201,7 +259,11 @@ class WhenConfiguringTheDebuggerSupport extends AbstractIntegrationTest {
 	}
 
 	private def getDebugInfo() {
-		val classFile = file("build/classes/java/main/HelloWorld.class")
+		debugInfo("main/HelloWorld.class")
+	}
+
+	private def debugInfo(String path) {
+		val classFile = file("build/classes/java/" + path)
 		classFile.shouldExist
 		val debugInfo = new DebugInfo
 		new ClassReader(classFile.content).accept(debugInfo, 0)

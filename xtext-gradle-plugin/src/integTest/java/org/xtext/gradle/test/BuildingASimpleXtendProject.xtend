@@ -374,17 +374,6 @@ class BuildingASimpleXtendProject extends AbstractXtendIntegrationTest {
 	}
 
 	@Test
-	def void debugInfoCanBeInstalledInSeparateGradleInvocations() {
-		file('src/main/java/org/xtext/it/HelloWorld.xtend').content = '''
-			package org.xtext.it
-			class HelloWorld {}
-		'''
-
-		build("generateXtext")
-		build("compileJava")
-	}
-
-	@Test
 	def void theGeneratorRunsBeforeCompilingJava() {
 		file('src/main/java/A.java').content = '''
 			interface A extends B {
