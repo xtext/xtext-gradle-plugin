@@ -16,202 +16,390 @@ Features
 - Incrementally generates code based on changed files
 - Allows multiple languages to cross-reference each other
 - Enhances Java classes with debug information when using Xbase languages
-- Configures the Eclipse project model (builder, nature, synchronization tasks), so your languages are set up correctly when you import your projects, and generates the Xtext `.settings` files during the normal task lifecycle
-- Supports Gradle 9.8.1 and above
-- Supports Xtext 2.41 and above (tested up to 2.44.0)
-- Requires Java 21 
+- Sets up your languages in Eclipse when you import your projects with Buildship
+- Works with the configuration cache and with isolated projects
+- Supports Gradle 8.5 and above (tested up to 9.9.3)
+- Supports Xtext 2.40 and above (tested up to 2.45.0)
+- Requires Java 21 or newer
 
 Minimal Example
 ---------------
 
-Below is the minimal configuration for a language that does not integrate with Java. One Xtext generator task is created for every SourceSet.
+Below is the minimal configuration for a language that does not integrate with Java. The plugin creates one Xtext generator task for every source set.
+
+<div class="dsl-tabs" markdown="1">
+
+```kotlin
+plugins {
+  id("org.xtext.builder") version "5.0.0"
+}
+
+repositories {
+  mavenCentral()
+}
+
+dependencies {
+  xtextLanguages("org.example:org.example.herolang:3.3.3")
+}
+
+xtext {
+  languages {
+    create("herolang") {
+      fileExtensions = setOf("hero") // required, unless the file extension is the name of the language
+      setup = "org.example.herolang.HerolangStandaloneSetup"
+    }
+  }
+  sourceSets {
+    create("main") {
+      sources.srcDir("src/main/heroes")
+    }
+  }
+}
+```
 
 ```groovy
-  plugins {
-    id 'org.xtext.builder' version '5.0.0'
-  }
+plugins {
+  id 'org.xtext.builder' version '5.0.0'
+}
 
-  repositories {
-    mavenCentral()
-  }
+repositories {
+  mavenCentral()
+}
 
-  dependencies {
-    xtextLanguages 'org.example:org.example.herolang:3.3.3'
-  }
+dependencies {
+  xtextLanguages 'org.example:org.example.herolang:3.3.3'
+}
 
-  xtext {
-    languages {
-      herolang {
-        fileExtensions = ['hero'] // required, unless fileExtension == language name (here "herolang")
-        setup = 'org.example.herolang.HerolangStandaloneSetup'
-      }
-    }
-    sourceSets {
-      main {
-        srcDir 'src/main/heroes'
-      }
+xtext {
+  languages {
+    herolang {
+      fileExtensions = ['hero'] // required, unless the file extension is the name of the language
+      setup = 'org.example.herolang.HerolangStandaloneSetup'
     }
   }
+  sourceSets {
+    main {
+      sources.srcDir 'src/main/heroes'
+    }
+  }
+}
 ```
+
+</div>
 
 Java Integration
 ----------------
 
-If you apply the Java plugin, an Xtext Generator task is created for every Java SourceSet. The Java compiler task is set to depend on this Generator task. The compile dependencies of the SourceSet are also available to the DSL files. If your languages produce Java code, their debug information is automatically installed into the class files after Java compilation.
+If you apply the Java plugin, your languages work with every Java source set. They read the DSL files in its Java and resource folders, and the Java compiler compiles the code that they generate. To add another folder, see the [options](#configuration-options-overview) below.
 
-```groovy
-  plugins {
-    id 'org.xtext.builder' version '5.0.0'
-    id 'java'
-  }
+<div class="dsl-tabs" markdown="1">
 
-  repositories {
-    mavenCentral()
-  }
+```kotlin
+plugins {
+  id("org.xtext.builder") version "5.0.0"
+  java
+}
 
-  dependencies {
-    xtextLanguages 'org.example:org.example.mydsl:3.3.3'
-  }
+repositories {
+  mavenCentral()
+}
 
-  xtext {
-    languages {
-      mydsl {
-        setup = 'org.example.mydsl.MyDslStandaloneSetup'
-        generator.outlet.producesJava = true
-      }
+dependencies {
+  xtextLanguages("org.example:org.example.mydsl:3.3.3")
+}
+
+xtext {
+  languages {
+    create("mydsl") {
+      setup = "org.example.mydsl.MyDslStandaloneSetup"
+      generator.outlet.producesJava = true
     }
   }
+}
 ```
+
+```groovy
+plugins {
+  id 'org.xtext.builder' version '5.0.0'
+  id 'java'
+}
+
+repositories {
+  mavenCentral()
+}
+
+dependencies {
+  xtextLanguages 'org.example:org.example.mydsl:3.3.3'
+}
+
+xtext {
+  languages {
+    mydsl {
+      setup = 'org.example.mydsl.MyDslStandaloneSetup'
+      generator.outlet.producesJava = true
+    }
+  }
+}
+```
+
+</div>
 
 Eclipse Integration
 -------------------
 
-If you apply the `eclipse` plugin, Xtext will configure the output folders and other preferences to match your Gradle settings.
+The plugin integrates with Buildship, so Eclipse uses the same Xtext settings as your build.
 
+Tasks and Configurations
+------------------------
+
+- `generateXtext`, `generate<SourceSet>Xtext`: generate the code of a source set
+- `xtextEclipseSettings`: writes the Eclipse settings of the languages for Buildship
+- `xtextLanguages`: the languages that the project uses
+- `xtextTooling`, `<sourceSet>XtextTooling`: Xtext and the languages, for a source set
 
 Configuration Options Overview
 ------------------------------
 
 Below is a more elaborate example with two hypothetical languages that makes use of all the current configuration options of the plugin.
 
-```groovy
-  plugins {
-    id 'org.xtext.builder' version '5.0.0'
-    id 'java'
-  }
+<div class="dsl-tabs" markdown="1">
 
-  repositories {
-    mavenCentral()
-  }
+```kotlin
+import org.xtext.gradle.SourceInstaller
 
-  dependencies {
-    xtextLanguages 'org.example:org.example.herolang:3.3.3'
-    xtextLanguages 'org.example:org.example.mydsl:1.2.3'
-  }
+plugins {
+  id("org.xtext.builder") version "5.0.0"
+  java
+}
 
-  xtext {
-    //Xtext version, can be omitted if Xtext is found on the classpath already
-    version = '2.30.0'
-    //
-    languages {
-      //a language configuration can be very simple, everything has good defaults
-      myDsl {//the language's name
-        //the Setup class to use when creating the language's compiler infrastructure
-        setup = 'org.example.mydsl.MyDslStandaloneSetup'
-      }
+repositories {
+  mavenCentral()
+}
 
-      //but you can also customize everything to your liking
-      herolang {
-        setup = 'org.example.herolang.HerolangStandaloneSetup'
-        /*
-        * Your language's qualifiedName, if it cannot be determined
-        * by removing 'StandaloneSetup' from the class listed under 'setup'
-        */
-        qualifiedName = 'org.example.herolang.HeroLanguage'
-        //the file extensions for your language.
-        //Equal to the language's name by default
-        fileExtensions = ['hero', 'villain']
-        generator {
-          //whether to generate @SuppressWarnings("all"), enabled by default
-          suppressWarningsAnnotation = false
-          //what level of Java source code to generate
-          //taken from the Java configuration automatically
-          javaSourceLevel = '1.7'
-          //whether to generate the @Generated annotation, disabled by default
-          generatedAnnotation {
-            active = true
-            comment = "Copyright My Cool Company"
-            includeDate = true
-          }
-          //the outlet configurations,
-          //as defined in your languages OutputConfigurationProvider
-          //the default outlet is available using the shortand 'outlet'
-          outlets {
-            HEROES {
-            }
-            VILLAINS {
-              //automatically adds the output folder to the Java source folders
-              producesJava = true
-              //only generate sources once and never overwrite or delete them
-              cleanAutomatically = false
-            }
-          }
-        }
-        debugger {
-          //how to install debug info into generated Java code
-          //SMAP is recommended in most cases
-          //PRIMARY makes Xtext the only debug info (throws away Java line numbers)
-          sourceInstaller = 'SMAP' //or 'PRIMARY' or 'NONE'
-          //whether to hide synthetic variables in the debugger
-          hideSyntheticVariables = true
-        }
-        validator {
-          //adjust severities of issues
-          //take the issue codes from the language's validator class
-          error 'something.you.consider.really.Bad'
-          warning 'something.Phishy'
-          ignore 'some.warning.you.dont.care.About'
-        }
-        //you can add arbitrary key-value pairs to the preferences
-        preferences my_special_preference_key: true
-      }
+dependencies {
+  xtextLanguages("org.example:org.example.herolang:3.3.3")
+  xtextLanguages("org.example:org.example.mydsl:1.2.3")
+}
+
+xtext {
+  //Xtext version, can be omitted if the languages or the compile classpath depend on Xtext already
+  version = "2.45.0"
+  languages {
+    //a language configuration can be very simple, everything has good defaults
+    create("myDsl") {
+      //the Setup class to use when creating the language's compiler infrastructure
+      setup = "org.example.mydsl.MyDslStandaloneSetup"
     }
 
-    sourceSets {
-      main {
-        //you can add additional folders that are not Java source folders here
-        srcDir 'src/main/heroes'
-        output {
-          //adjust output directories per sourceSet and outlet
-          //the syntax for this will improve in future releases
-          //default here would be 'build/herolang/heroes/main'
-          dir(xtext.languages.herolang.generator.outlets.HEROES, 'build/someSpecialDir')
+    //but you can also customize everything to your liking
+    create("herolang") {
+      setup = "org.example.herolang.HerolangStandaloneSetup"
+      //your language's qualified name, if it cannot be determined
+      //by removing 'StandaloneSetup' from the class listed under 'setup'
+      qualifiedName = "org.example.herolang.HeroLanguage"
+      //the file extensions of your language, the name of the language by default
+      fileExtensions = setOf("hero", "villain")
+      generator {
+        //whether to generate @SuppressWarnings("all"), enabled by default
+        suppressWarningsAnnotation = false
+        //the Java version of the generated code
+        //by default the version that the Java compiler of the source set is set to
+        javaSourceLevel = 17
+        //whether to generate the @Generated annotation, disabled by default
+        //needs javax.annotation:javax.annotation-api on the compile classpath
+        generatedAnnotation {
+          active = true
+          comment = "Copyright My Cool Company"
+          includeDate = true
         }
+        //the outlets, as defined in your language's OutputConfigurationProvider
+        //the default outlet is available as 'outlet'
+        outlets {
+          create("HEROES") {
+            //the generated files are processed with the resources of the source set
+            producesResources = true
+          }
+          create("VILLAINS") {
+            //the Java compiler compiles the generated code with the Java code of the source set
+            producesJava = true
+          }
+          create("SIDEKICKS") {
+            //generate files only once and never overwrite or delete them
+            //they are meant to be edited, so they belong in a source folder under version control
+            cleanAutomatically = false
+          }
+        }
+      }
+      debugger {
+        //how to install debug info into the compiled classes
+        //SMAP adds the source of the language to the debug info, which is the default
+        //PRIMARY makes it the only source (throws away Java line numbers)
+        sourceInstaller = SourceInstaller.PRIMARY
+        //whether to hide synthetic variables in the debugger
+        hideSyntheticVariables = true
+      }
+      validator {
+        //adjust severities of issues
+        //take the issue codes from the language's validator class
+        error("something.you.consider.really.Bad")
+        warning("something.Phishy")
+        ignore("some.warning.you.dont.care.About")
+      }
+      //you can add arbitrary key-value pairs to the preferences
+      preferences(mapOf("my_special_preference_key" to true))
+    }
+  }
+
+  sourceSets {
+    named("main") {
+      //add folders with DSL files that the Java source set does not have
+      sources.srcDir("src/main/heroes")
+      output {
+        //adjust output directories per source set and outlet
+        //default here would be 'build/herolangHeroes/main'
+        dir(xtext.languages["herolang"].generator.outlets["HEROES"]).set(layout.buildDirectory.dir("someSpecialDir"))
+        dir(xtext.languages["herolang"].generator.outlets["SIDEKICKS"]).set(layout.projectDirectory.dir("src/main/sidekicks"))
       }
     }
   }
+}
+
+//tasks that read the generated files should use generatedSources, so that the generator runs first
+tasks.register<Copy>("copyHeroes") {
+  from(xtext.sourceSets["main"].output.generatedSources(xtext.languages["herolang"].generator.outlets["HEROES"]))
+  into(layout.buildDirectory.dir("heroes"))
+}
 ```
+
+```groovy
+import org.xtext.gradle.SourceInstaller
+
+plugins {
+  id 'org.xtext.builder' version '5.0.0'
+  id 'java'
+}
+
+repositories {
+  mavenCentral()
+}
+
+dependencies {
+  xtextLanguages 'org.example:org.example.herolang:3.3.3'
+  xtextLanguages 'org.example:org.example.mydsl:1.2.3'
+}
+
+xtext {
+  //Xtext version, can be omitted if the languages or the compile classpath depend on Xtext already
+  version = '2.45.0'
+  languages {
+    //a language configuration can be very simple, everything has good defaults
+    myDsl {
+      //the Setup class to use when creating the language's compiler infrastructure
+      setup = 'org.example.mydsl.MyDslStandaloneSetup'
+    }
+
+    //but you can also customize everything to your liking
+    herolang {
+      setup = 'org.example.herolang.HerolangStandaloneSetup'
+      //your language's qualified name, if it cannot be determined
+      //by removing 'StandaloneSetup' from the class listed under 'setup'
+      qualifiedName = 'org.example.herolang.HeroLanguage'
+      //the file extensions of your language, the name of the language by default
+      fileExtensions = ['hero', 'villain']
+      generator {
+        //whether to generate @SuppressWarnings("all"), enabled by default
+        suppressWarningsAnnotation = false
+        //the Java version of the generated code
+        //by default the version that the Java compiler of the source set is set to
+        javaSourceLevel = 17
+        //whether to generate the @Generated annotation, disabled by default
+        //needs javax.annotation:javax.annotation-api on the compile classpath
+        generatedAnnotation {
+          active = true
+          comment = "Copyright My Cool Company"
+          includeDate = true
+        }
+        //the outlets, as defined in your language's OutputConfigurationProvider
+        //the default outlet is available as 'outlet'
+        outlets {
+          HEROES {
+            //the generated files are processed with the resources of the source set
+            producesResources = true
+          }
+          VILLAINS {
+            //the Java compiler compiles the generated code with the Java code of the source set
+            producesJava = true
+          }
+          SIDEKICKS {
+            //generate files only once and never overwrite or delete them
+            //they are meant to be edited, so they belong in a source folder under version control
+            cleanAutomatically = false
+          }
+        }
+      }
+      debugger {
+        //how to install debug info into the compiled classes
+        //SMAP adds the source of the language to the debug info, which is the default
+        //PRIMARY makes it the only source (throws away Java line numbers)
+        sourceInstaller = SourceInstaller.PRIMARY
+        //whether to hide synthetic variables in the debugger
+        hideSyntheticVariables = true
+      }
+      validator {
+        //adjust severities of issues
+        //take the issue codes from the language's validator class
+        error 'something.you.consider.really.Bad'
+        warning 'something.Phishy'
+        ignore 'some.warning.you.dont.care.About'
+      }
+      //you can add arbitrary key-value pairs to the preferences
+      preferences my_special_preference_key: true
+    }
+  }
+
+  sourceSets {
+    main {
+      //add folders with DSL files that the Java source set does not have
+      sources.srcDir 'src/main/heroes'
+      output {
+        //adjust output directories per source set and outlet
+        //default here would be 'build/herolangHeroes/main'
+        dir(xtext.languages.herolang.generator.outlets.HEROES).set(layout.buildDirectory.dir('someSpecialDir'))
+        dir(xtext.languages.herolang.generator.outlets.SIDEKICKS).set(layout.projectDirectory.dir('src/main/sidekicks'))
+      }
+    }
+  }
+}
+
+//tasks that read the generated files should use generatedSources, so that the generator runs first
+tasks.register('copyHeroes', Copy) {
+  from xtext.sourceSets.main.output.generatedSources(xtext.languages.herolang.generator.outlets.HEROES)
+  into layout.buildDirectory.dir('heroes')
+}
+```
+
+</div>
 
 Creating a Plugin for your Language
 -----------------------------------
 
-If you are the maintainer of an Xtext language, do you users a favor and create a reusable [Gradle plugin](https://docs.gradle.org/current/userguide/custom_plugins.html). Publish it on the [Gradle plugin portal](https://plugins.gradle.org/docs/submit), so your users don't have to copy-paste the configuration into all their build scripts. This way, for most cases the user doesn't even need to know that your language uses Xtext.
+If you are the maintainer of an Xtext language, do your users a favor and create a reusable [Gradle plugin](https://docs.gradle.org/current/userguide/custom_plugins.html). Publish it on the [Gradle plugin portal](https://plugins.gradle.org/docs/submit), so your users don't have to copy-paste the configuration into all their build scripts. This way, for most cases the user doesn't even need to know that your language uses Xtext.
 
-This is how a plugin for a simple Xtext language could look like (written in Xtend):
+This is how a plugin for a simple Xtext language could look like (written in Xtend). It adds the language in the version that the plugin was released with.
 
 ```xtend
 package org.mylang.gradle
 
 import org.gradle.api.*
 import org.xtext.gradle.*
-import org.xtext.gradle.tasks.*
 
 class MyLangPlugin implements Plugin<Project> {
   override apply(Project project) {
-    project.apply[plugin(XtextBuilderPlugin)]
+    project.pluginManager.apply("org.xtext.builder")
+    project.dependencies.add("xtextLanguages", "org.example:org.example.mylang:1.2.3")
     val xtext = project.extensions.getByType(XtextExtension)
     xtext.languages.maybeCreate("myLang") => [
-      setup = "org.example.myLang.MyLangStandaloneSetup"
+      setup.convention("org.example.myLang.MyLangStandaloneSetup")
     ]
   }
 }
@@ -219,8 +407,18 @@ class MyLangPlugin implements Plugin<Project> {
 
 And this is how easy it would be for your users to consume:
 
-```groovy
+<div class="dsl-tabs" markdown="1">
+
+```kotlin
 plugins {
-  id 'org.example.mylang' version = '1.2.3'
+  id("org.example.mylang") version "1.2.3"
 }
 ```
+
+```groovy
+plugins {
+  id 'org.example.mylang' version '1.2.3'
+}
+```
+
+</div>
