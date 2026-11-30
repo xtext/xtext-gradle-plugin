@@ -15,10 +15,8 @@ class XtendLanguageBasePluginTest extends AbstractPluginTest {
 
 	@Test
 	def void expectedPluginsAreAdded() {
-		// when
 		project.apply(pluginClass)
 
-		// then
 		assertTrue(project.plugins.hasPlugin(JavaBasePlugin))
 		assertTrue(project.plugins.hasPlugin(XtextBuilderPlugin))
 		assertTrue(project.plugins.hasPlugin(XtextJavaLanguagePlugin))
@@ -26,10 +24,8 @@ class XtendLanguageBasePluginTest extends AbstractPluginTest {
 
 	@Test
 	def void xtendLanguageIsAdded() {
-		// when
 		project.apply(pluginClass)
 
-		// then
 		val ext = project.extensions.getByType(XtextExtension)
 		val languageNames = ext.languages.names
 		assertTrue(languageNames.contains('xtend'))
@@ -37,10 +33,8 @@ class XtendLanguageBasePluginTest extends AbstractPluginTest {
 	
 	@Test
 	def void xtendExtensionIsAvailable() {
-		// when
 		project.apply(pluginClass)
 
-		// then
 		val language = project.extensions.getByName("xtend") as Language
 		assertTrue(language.name == "xtend")
 	}

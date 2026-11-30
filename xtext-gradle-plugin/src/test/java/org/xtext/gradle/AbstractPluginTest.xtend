@@ -45,32 +45,26 @@ abstract class AbstractPluginTest {
 
 	@Test
 	def void shouldNotThrowExceptionIfApplied() {
-		// when
 		project.apply(pluginClass)
 	}
 
 	@Test
 	def void shouldNotThrowExceptionIfAppliedTwice() {
-		// when
 		project.apply(pluginClass)
 		project.apply(pluginClass)
 	}
 
 	@Test
 	def void canBeAppliedOnSubproject() {
-		// given
 		val subproject = project.createSubproject('subproject')
 
-		// when
 		subproject.apply(pluginClass)
 	}
 
 	@Test
 	def void canBeAppliedOnRootAndMultipleSubprojects() {
-		// given
 		val subprojects = #['a', 'b', 'c'].map[project.createSubproject(it)]
 
-		// when
 		project.apply(pluginClass)
 		subprojects.forEach[apply(pluginClass)]
 	}

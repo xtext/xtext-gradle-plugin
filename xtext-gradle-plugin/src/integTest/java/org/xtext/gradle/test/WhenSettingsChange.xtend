@@ -22,22 +22,18 @@ class WhenSettingsChange extends AbstractXtendIntegrationTest {
 
 	@Test
 	def void shouldRecompileWhenEncodingChanges() {
-		// when
 		buildFile.content = buildFile.contentAsString.replace('''encoding = "UTF-8"''', '''encoding = "ISO-8859-1"''')
 		val result = build('build')
 
-		// then
 		result.xtextTask.shouldNotBeUpToDate
 	}
 
 	@Test
 	def void shouldRecompileWhenLanguageSettingsChange() {
-		// when
 		buildFile.content = buildFile.contentAsString.
 			replace('''javaSourceLevel = "1.7"''', '''javaSourceLevel = "1.8"''')
 		val result = build('build')
 
-		// then
 		result.xtextTask.shouldNotBeUpToDate
 	}
 

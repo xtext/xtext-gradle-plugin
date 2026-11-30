@@ -122,7 +122,6 @@ class BuildingASimpleXtendProject extends AbstractXtendIntegrationTest {
 
 	@Test
 	def void shouldCompileAfterErrorIsFixed() {
-		// given
 		val file = createFile('src/main/java/HelloWorld.xtend', '''
 			class HelloWorld {
 
@@ -134,7 +133,6 @@ class BuildingASimpleXtendProject extends AbstractXtendIntegrationTest {
 		''')
 		buildAndFail('build')
 
-		// expect: no failure
 		file.content = '''
 			class HelloWorld {
 
@@ -149,30 +147,24 @@ class BuildingASimpleXtendProject extends AbstractXtendIntegrationTest {
 
 	@Test
 	def void classFilesAreGenerated() {
-		// given
 		file('src/main/java/HelloWorld.xtend').content = '''
 			class HelloWorld {}
 		'''
 
-		// when
 		build('build')
 
-		// then
 		file('build/classes/java/main/HelloWorld.class').shouldExist
 	}
 
 	@Test
 	def void classFilesAdhereToPackageStructure() {
-		// given
 		file('src/main/java/com/example/HelloWorld.xtend').content = '''
 			package com.example
 			class HelloWorld {}
 		'''
 
-		// when
 		build('build')
 
-		// then
 		file('build/classes/java/main/com/example/HelloWorld.class').shouldExist
 	}
 
@@ -181,16 +173,13 @@ class BuildingASimpleXtendProject extends AbstractXtendIntegrationTest {
 		buildFile << '''
 			sourceSets.main.xtend.outputDir = "build/xtend-gen"
 		'''
-		// given
 		file('src/main/java/com/example/HelloWorld.xtend').content = '''
 			package com.example
 			class HelloWorld {}
 		'''
 
-		// when
 		build('build')
 
-		// then
 		file('build/xtend-gen/com/example/HelloWorld.java').shouldExist
 		file('build/classes/java/main/com/example/HelloWorld.class').shouldExist
 	}
@@ -207,10 +196,8 @@ class BuildingASimpleXtendProject extends AbstractXtendIntegrationTest {
 			public class Foo {}
 		'''
 
-		// when
 		build('build')
 
-		// then
 		staleFile.shouldNotExist
 	}
 
@@ -222,10 +209,8 @@ class BuildingASimpleXtendProject extends AbstractXtendIntegrationTest {
 			public class Foo {}
 		'''
 
-		// when
 		build('cleanGenerateXtext')
 
-		// then
 		staleFile.shouldNotExist
 	}
 
@@ -237,10 +222,8 @@ class BuildingASimpleXtendProject extends AbstractXtendIntegrationTest {
 			public class Foo {}
 		'''
 
-		// when
 		build('cleanGenerateXtext')
 
-		// then
 		staleFile.shouldNotExist
 	}
 

@@ -12,16 +12,13 @@ class BuildingANonStandardXtendProject extends AbstractXtendIntegrationTest {
 
 	@Test
 	def void compilesToJava8SourceWhenConfigured() {
-		// given 
 		createHelloWorld
 		buildFile << '''
 			sourceCompatibility = "1.8"
 		'''
 
-		// when
 		build('generateXtext')
 
-		// then
 		val generatedJava = file('build/xtend/main/HelloWorld.java').contentAsString
 		val lambda = Pattern.compile('''\(String \w+\) -> \{''')
 		assertTrue(lambda.matcher(generatedJava).find)
@@ -29,16 +26,13 @@ class BuildingANonStandardXtendProject extends AbstractXtendIntegrationTest {
 
 	@Test
 	def void compilesToJava7SourceWhenConfigured() {
-		// given 
 		createHelloWorld
 		buildFile << '''
 			sourceCompatibility = "1.7"
 		'''
 
-		// when
 		build('generateXtext')
 
-		// then
 		val generatedJava = file('build/xtend/main/HelloWorld.java').contentAsString
 		val anonymousInnerClass = Pattern.compile('''new \w*<String>\(\) \{''')
 		assertTrue(anonymousInnerClass.matcher(generatedJava).find)
@@ -46,7 +40,6 @@ class BuildingANonStandardXtendProject extends AbstractXtendIntegrationTest {
 
 	@Test
 	def void failsOnConstantBooleanExpressionWhenConfigured() {
-		// given
 		createFile('src/main/java/HelloWorld.xtend', '''
 			class HelloWorld {
 				
@@ -63,10 +56,8 @@ class BuildingANonStandardXtendProject extends AbstractXtendIntegrationTest {
 			}
 		'''
 
-		// when
 		val result = buildAndFail('build')
 
-		// then
 		assertTrue(result.output.contains('Constant condition is always true'))
 	}
 

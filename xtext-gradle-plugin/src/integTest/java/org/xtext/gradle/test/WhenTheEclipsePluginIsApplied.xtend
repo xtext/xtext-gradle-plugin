@@ -41,10 +41,8 @@ class WhenTheEclipsePluginIsApplied extends AbstractIntegrationTest {
 
 	@Test
 	def void properSettingsAreGenerated() {
-		// when
 		build('eclipse')
 
-		// then
 		file('.settings/org.eclipse.xtend.core.Xtend.prefs').shouldExist
 		val prefs = new XtextEclipsePreferences(projectDir, 'org.eclipse.xtend.core.Xtend')
 		prefs.load
@@ -66,25 +64,20 @@ class WhenTheEclipsePluginIsApplied extends AbstractIntegrationTest {
 		prefs.shouldContain('org.eclipse.xtend.some.pref', 'true')
 	}
 
-        @Test
-        def void settingsDontContainComments() {
-                // when
-                build('eclipse')
+	@Test
+	def void settingsDontContainComments() {
+		build('eclipse')
 
-                // then
-                val prefs = file('.settings/org.eclipse.xtend.core.Xtend.prefs')
-                assertFalse(prefs.contentAsString.contains("#"))
-        }
+		val prefs = file('.settings/org.eclipse.xtend.core.Xtend.prefs')
+		assertFalse(prefs.contentAsString.contains("#"))
+	}
 
 	@Test
 	def void settingsAreCleanedProperly() {
-		// given
 		build('eclipse')
 
-		// when
 		build('cleanEclipse')
 
-		// then
 		file('.settings/org.eclipse.xtend.core.Xtend.prefs').shouldNotExist
 	}
 

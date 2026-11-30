@@ -13,19 +13,15 @@ class XtextJavaLanguagePluginTest extends AbstractPluginTest {
 
 	@Test
 	def void expectedPluginsAreAdded() {
-		// when
 		project.apply(pluginClass)
 
-		// then
 		assertTrue(project.plugins.hasPlugin(XtextBuilderPlugin))
 	}
 
 	@Test
 	def void javaLanguageIsAdded() {
-		// when
 		project.apply(pluginClass)
 
-		// then
 		val ext = project.extensions.getByType(XtextExtension)
 		val languageNames = ext.languages.names
 		assertTrue(languageNames.contains('java'))

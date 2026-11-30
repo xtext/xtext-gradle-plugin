@@ -100,10 +100,8 @@ class BuildingAPlainLanguageProject extends AbstractIntegrationTest {
 			public class Foo {}
 		'''
 
-		// when
 		build('generateXtext')
 
-		// then
 		staleFile.shouldExist
 	}
 
@@ -136,10 +134,8 @@ class BuildingAPlainLanguageProject extends AbstractIntegrationTest {
 			public class Foo {}
 		'''
 
-		// when
 		build('cleanGenerateXtext')
 
-		// then
 		staleFile.shouldExist
 	}
 

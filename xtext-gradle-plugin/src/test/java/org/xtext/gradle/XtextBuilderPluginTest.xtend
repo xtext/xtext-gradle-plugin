@@ -16,25 +16,20 @@ class XtextBuilderPluginTest extends AbstractPluginTest {
 
 	@Test
 	def void xtextExtensionIsAdded() {
-		// when
 		project.apply(pluginClass)
 
-		// then	
 		assertNotNull(project.extensions.getByType(XtextExtension))
 	}
 
 	@Test
 	def void xtextLanguagesConfigurationIsAdded() {
-		// when
 		project.apply(pluginClass)
 
-		// then
 		assertNotNull(project.configurations.getByName('xtextLanguages'))
 	}
 
 	@Test
 	def void generateXtextTaskIsAddedForEverySourceSet() {
-		// given
 		project.apply(JavaBasePlugin)
 		val java = project.extensions.getByType(JavaPluginExtension)
 		java.sourceSets => [
@@ -43,10 +38,8 @@ class XtextBuilderPluginTest extends AbstractPluginTest {
 			create('test')
 		]
 
-		// when
 		project.apply(pluginClass)
 
-		// then
 		val taskNames = project.tasks.withType(XtextGenerate).names
 		assertTrue(taskNames.contains('generateXtext'))
 		assertTrue(taskNames.contains('generateCustomXtext'))
