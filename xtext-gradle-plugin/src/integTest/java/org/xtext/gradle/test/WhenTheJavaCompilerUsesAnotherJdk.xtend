@@ -44,6 +44,7 @@ class WhenTheJavaCompilerUsesAnotherJdk extends AbstractXtendIntegrationTest {
 
 		assertEquals(TaskOutcome.FAILED, result.xtextTask.outcome)
 		assertTrue(result.output.contains('getFirst'))
+		assertTrue(result.output.contains('1 error'))
 	}
 
 	@Test
@@ -59,6 +60,7 @@ class WhenTheJavaCompilerUsesAnotherJdk extends AbstractXtendIntegrationTest {
 
 		assertEquals(TaskOutcome.FAILED, result.xtextTask.outcome)
 		assertTrue(result.output.contains('getFirst'))
+		assertTrue(result.output.contains('1 error'))
 	}
 
 	@Test
