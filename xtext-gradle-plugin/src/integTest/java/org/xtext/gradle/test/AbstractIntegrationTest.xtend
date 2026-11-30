@@ -21,7 +21,9 @@ abstract class AbstractIntegrationTest {
 		rootProject = tester.rootProject
 		createFile('settings.gradle', '''
 			dependencyResolutionManagement {
-				«repositories»
+				repositories {
+					mavenCentral()
+				}
 			}
 		''')
 		buildFile = '''
@@ -31,12 +33,6 @@ abstract class AbstractIntegrationTest {
 		'''
 		createFile('gradle.properties', 'org.gradle.jvmargs=-XX:MaxMetaspaceSize=512m')
 	}
-
-	protected def CharSequence getRepositories() '''
-		repositories {
-			mavenCentral()
-		}
-	'''
 
 	/**
 	 * Adds the languages of the xtext-gradle-test-languages project. An entity of the domain model language can use
@@ -196,10 +192,6 @@ abstract class AbstractIntegrationTest {
 
 	def String getXtextVersion() {
 		XTEXT_VERSION
-	}
-
-	def String getGradleVersion() {
-		GradleBuildTester.GRADLE_VERSION
 	}
 
 	def String getImplementationScope() {

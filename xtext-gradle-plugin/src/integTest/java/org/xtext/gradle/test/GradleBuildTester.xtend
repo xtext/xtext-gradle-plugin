@@ -5,8 +5,6 @@ import com.google.common.io.MoreFiles
 import com.google.common.io.RecursiveDeleteOption
 import java.io.File
 import java.nio.charset.StandardCharsets
-import java.util.Collections
-import java.util.Set
 import java.util.regex.Pattern
 import org.eclipse.xtend.lib.annotations.Accessors
 import org.gradle.testkit.runner.BuildResult
@@ -175,7 +173,7 @@ class GradleBuildTester extends ExternalResource {
 		ProjectUnderTest parent
 		String name
 		File projectDir
-		val subProjects = <ProjectUnderTest>newLinkedHashSet
+		@Accessors(NONE) val subProjects = <ProjectUnderTest>newLinkedHashSet
 
 		def void setBuildFile(CharSequence content) {
 			new File(projectDir, 'build.gradle').content = content
@@ -217,10 +215,6 @@ class GradleBuildTester extends ExternalResource {
 			subProjects += newProject
 			owner.addSubProjectToBuild(newProject)
 			newProject
-		}
-
-		def Set<ProjectUnderTest> getSubProjects() {
-			Collections.unmodifiableSet(subProjects)
 		}
 
 		def String getPath() {
