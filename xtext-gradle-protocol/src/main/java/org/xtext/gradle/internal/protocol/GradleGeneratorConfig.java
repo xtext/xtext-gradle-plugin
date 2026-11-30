@@ -1,8 +1,7 @@
 package org.xtext.gradle.internal.protocol;
 
+import java.util.HashSet;
 import java.util.Set;
-
-import com.google.common.collect.Sets;
 
 public class GradleGeneratorConfig {
 	private boolean generateSyntheticSuppressWarnings = true;
@@ -10,7 +9,7 @@ public class GradleGeneratorConfig {
 	private boolean includeDateInGeneratedAnnotation = false;
 	private String generatedAnnotationComment;
 	private int javaSourceLevel;
-	private Set<GradleOutputConfig> outputConfigs = Sets.newHashSet();
+	private Set<GradleOutputConfig> outputConfigs = new HashSet<>();
 
 	public boolean isGenerateSyntheticSuppressWarnings() {
 		return generateSyntheticSuppressWarnings;

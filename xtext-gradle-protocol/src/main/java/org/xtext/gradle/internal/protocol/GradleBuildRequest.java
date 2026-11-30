@@ -2,14 +2,13 @@ package org.xtext.gradle.internal.protocol;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 import org.gradle.api.logging.Logger;
-
-import com.google.common.collect.Maps;
-import com.google.common.collect.Sets;
 
 public class GradleBuildRequest {
 	private Logger logger;
@@ -19,15 +18,15 @@ public class GradleBuildRequest {
 	private boolean classpathChanged;
 	private File indexFile;
 	private File temporaryDir;
-	private final Set<File> allFiles = Sets.newHashSet();
-	private final Set<File> dirtyFiles = Sets.newHashSet();
+	private final Set<File> allFiles = new HashSet<>();
+	private final Set<File> dirtyFiles = new HashSet<>();
 	private final List<File> allClasspathEntries = new ArrayList<>();
 	private final List<File> annotationProcessorPath = new ArrayList<>();
 	private final List<File> allModelpathEntries = new ArrayList<>();
-	private final Set<String> modelpathFileExtensions = Sets.newHashSet();
-	private final Set<File> sourceFolders = Sets.newHashSet();
-	private final Map<String, GradleGeneratorConfig> generatorConfigsByLanguage = Maps.newHashMap();
-	private final Map<String, Map<String, String>> preferencesByLanguage = Maps.newHashMap();
+	private final Set<String> modelpathFileExtensions = new HashSet<>();
+	private final Set<File> sourceFolders = new HashSet<>();
+	private final Map<String, GradleGeneratorConfig> generatorConfigsByLanguage = new HashMap<>();
+	private final Map<String, Map<String, String>> preferencesByLanguage = new HashMap<>();
 	private File javaHome;
 	private Integer javaRelease;
 
