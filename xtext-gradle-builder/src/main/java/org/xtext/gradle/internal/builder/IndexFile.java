@@ -58,7 +58,12 @@ public class IndexFile {
 	private static final int ELSEWHERE = 2;
 	private static final int ON_MODELPATH = 3;
 
-	public static BuildState read(File file, File projectDir, List<ModelpathEntry> modelpath) throws IOException {
+	/**
+	 * Reads one index file at a time. Reading creates the URIs of all objects in the file. EMF interns the parts of
+	 * each URI in pools that all threads share. Reads that run at the same time slow each other down far more than they
+	 * gain from running in parallel.
+	 */
+	public static synchronized BuildState read(File file, File projectDir, List<ModelpathEntry> modelpath) throws IOException {
 		try (Reader reader = new Reader(file, projectDir, modelpath)) {
 			if (reader.readNumber() != FORMAT) {
 				throw new IOException("The index has another format");
