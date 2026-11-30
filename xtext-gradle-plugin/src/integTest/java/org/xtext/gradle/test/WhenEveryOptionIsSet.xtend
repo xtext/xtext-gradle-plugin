@@ -8,6 +8,7 @@ import org.objectweb.asm.ClassVisitor
 import org.objectweb.asm.Label
 import org.objectweb.asm.MethodVisitor
 import org.objectweb.asm.Opcodes
+import org.xtext.gradle.internal.XtextEclipsePreferences
 
 import static org.junit.Assert.*
 
@@ -24,6 +25,7 @@ class WhenEveryOptionIsSet extends AbstractIntegrationTest {
 			plugins {
 				id 'org.xtext.builder'
 				id 'java'
+				id 'eclipse'
 			}
 
 			dependencies {
@@ -99,6 +101,7 @@ class WhenEveryOptionIsSet extends AbstractIntegrationTest {
 			plugins {
 				id("org.xtext.builder")
 				java
+				eclipse
 			}
 
 			dependencies {
@@ -174,7 +177,7 @@ class WhenEveryOptionIsSet extends AbstractIntegrationTest {
 			}
 		''')
 
-		build('build', 'copyGeneratedSources')
+		build('build', 'copyGeneratedSources', 'xtextEclipseSettings')
 
 		val generated = file('xtend-gen/HelloWorld.java').contentAsString
 		assertTrue(generated, generated.contains('Copyright My Cool Company'))
@@ -182,6 +185,24 @@ class WhenEveryOptionIsSet extends AbstractIntegrationTest {
 		assertFalse(generated, generated.contains('@SuppressWarnings'))
 		assertTrue(new String(file('build/classes/java/main/HelloWorld.class').content, "ISO-8859-1").contains('SMAP'))
 		file('build/copy/HelloWorld.java').shouldExist
+		val prefs = new XtextEclipsePreferences(projectDir, 'org.eclipse.xtend.core.Xtend')
+		prefs.load
+		#{
+			'something.you.consider.really.Bad' -> 'error',
+			'something.Phishy' -> 'warning',
+			'some.warning.you.dont.care.About' -> 'ignore',
+			'my_special_preference_key' -> 'true',
+			'targetJavaVersion' -> 'JAVA17',
+			'generateSuppressWarnings' -> 'false',
+			'generateGeneratedAnnotation' -> 'true',
+			'includeDateInGenerated' -> 'true',
+			'generatedAnnotationComment' -> 'Copyright My Cool Company',
+			'outlet.DEFAULT_OUTPUT.hideLocalSyntheticVariables' -> 'true',
+			'outlet.DEFAULT_OUTPUT.installDslAsPrimarySource' -> 'false',
+			'outlet.DEFAULT_OUTPUT.sourceFolder.src/main/xtend.directory' -> 'xtend-gen',
+			'outlet.RESOURCES.sourceFolder.src/main/xtend.directory' -> 'build/xtendResources/main',
+			'outlet.ONCE.sourceFolder.src/main/xtend.directory' -> 'src/main/once'
+		}.forEach[key, value|assertEquals(key, value, prefs.get(key, null))]
 	}
 
 	@Test
