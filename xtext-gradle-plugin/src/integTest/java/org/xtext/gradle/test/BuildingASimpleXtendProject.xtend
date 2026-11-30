@@ -334,5 +334,21 @@ class BuildingASimpleXtendProject extends AbstractXtendIntegrationTest {
 		build("compileJava")
 	}
 
+	@Test
+	def void theTasksAreOnlyCreatedWhenTheyAreNeeded() {
+		buildFile << '''
+			tasks.configureEach {
+				println "Created task ${name}"
+			}
+		'''
+
+		val result = build("help")
+
+		assertTrue(result.output.contains("Created task help"))
+		assertFalse(result.output, result.output.contains("Created task generate"))
+		assertFalse(result.output, result.output.contains("Created task xtext"))
+		assertFalse(result.output, result.output.contains("Created task compile"))
+	}
+
 }
 
