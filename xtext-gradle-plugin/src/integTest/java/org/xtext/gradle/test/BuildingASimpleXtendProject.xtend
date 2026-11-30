@@ -328,15 +328,7 @@ class BuildingASimpleXtendProject extends AbstractXtendIntegrationTest {
 	@Test
 	def void aTaskThatReadsTheOutputOfASourceSetRunsTheGeneratorFirst() {
 		createHelloWorld
-		buildFile << '''
-			tasks.register('listGeneratedFiles') {
-				def generatedFiles = xtext.sourceSets.main.output.dirs.asFileTree
-				inputs.files(generatedFiles)
-				doLast {
-					generatedFiles.each { println "generated: ${it.name}" }
-				}
-			}
-		'''
+		buildFile << printFileNamesTask('listGeneratedFiles', 'generated' -> 'xtext.sourceSets.main.output.dirs.asFileTree')
 
 		val result = build('listGeneratedFiles')
 

@@ -1,13 +1,7 @@
 package org.xtext.gradle.test
 
 import java.io.File
-import java.util.List
 import org.junit.Test
-import org.objectweb.asm.ClassReader
-import org.objectweb.asm.ClassVisitor
-import org.objectweb.asm.Label
-import org.objectweb.asm.MethodVisitor
-import org.objectweb.asm.Opcodes
 import org.xtext.gradle.SourceInstaller
 
 import static org.junit.Assert.*
@@ -254,33 +248,6 @@ class WhenConfiguringTheDebuggerSupport extends AbstractIntegrationTest {
 	}
 
 	private def debugInfo(String path) {
-		val classFile = file("build/classes/java/" + path)
-		classFile.shouldExist
-		val debugInfo = new DebugInfo
-		new ClassReader(classFile.content).accept(debugInfo, 0)
-		debugInfo
-	}
-
-	private static class DebugInfo extends ClassVisitor {
-		public String sourceFile
-		public String sourceMap
-		public val List<Integer> lineNumbers = newArrayList
-
-		new() {
-			super(Opcodes.ASM9)
-		}
-
-		override visitSource(String sourceFile, String sourceMap) {
-			this.sourceFile = sourceFile
-			this.sourceMap = sourceMap
-		}
-
-		override visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
-			new MethodVisitor(Opcodes.ASM9) {
-				override visitLineNumber(int line, Label start) {
-					lineNumbers += line
-				}
-			}
-		}
+		debugInfo(file("build/classes/java/" + path))
 	}
 }

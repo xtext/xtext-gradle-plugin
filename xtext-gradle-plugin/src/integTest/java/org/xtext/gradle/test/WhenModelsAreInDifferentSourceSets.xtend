@@ -21,18 +21,8 @@ class WhenModelsAreInDifferentSourceSets extends AbstractIntegrationTest {
 				unrelated
 			}
 		'''
-		order = createFile('src/main/resources/Order.dmodel', '''
-			package shop {
-				entity Order {
-				}
-			}
-		''')
-		createFile('src/test/resources/OrderStatus.statemachine', '''
-			statemachine shop.OrderStatus for shop.Order
-
-			state open
-			end
-		''')
+		order = createFile('src/main/resources/Order.dmodel', entity('Order'))
+		createFile('src/test/resources/OrderStatus.statemachine', statemachine('OrderStatus', 'Order'))
 	}
 
 	@Test
@@ -48,18 +38,8 @@ class WhenModelsAreInDifferentSourceSets extends AbstractIntegrationTest {
 		buildFile << '''
 			xtext.sourceSets.main.sources.srcDir('src/main/models')
 		'''
-		createFile('src/main/java/Customer.dmodel', '''
-			package shop {
-				entity Customer {
-				}
-			}
-		''')
-		createFile('src/main/models/Shipment.dmodel', '''
-			package shop {
-				entity Shipment {
-				}
-			}
-		''')
+		createFile('src/main/java/Customer.dmodel', entity('Customer'))
+		createFile('src/main/models/Shipment.dmodel', entity('Shipment'))
 		createFile('src/test/resources/Delivery.dmodel', '''
 			package shop {
 				entity Delivery {
@@ -101,12 +81,7 @@ class WhenModelsAreInDifferentSourceSets extends AbstractIntegrationTest {
 
 	@Test
 	def void modelsOfASourceSetThatIsNotADependencyCannotBeReferredTo() {
-		val shipment = createFile('src/unrelated/resources/Shipment.dmodel', '''
-			package shop {
-				entity Shipment {
-				}
-			}
-		''')
+		val shipment = createFile('src/unrelated/resources/Shipment.dmodel', entity('Shipment'))
 		build('classes', 'unrelatedClasses')
 
 		shipment.content = '''
@@ -158,12 +133,7 @@ class WhenModelsAreInDifferentSourceSets extends AbstractIntegrationTest {
 
 	@Test
 	def void aMainModelCannotBeReferredToAfterItWasRemoved() {
-		createFile('src/main/resources/Customer.dmodel', '''
-			package shop {
-				entity Customer {
-				}
-			}
-		''')
+		createFile('src/main/resources/Customer.dmodel', entity('Customer'))
 		build('testClasses')
 
 		order.delete

@@ -35,12 +35,7 @@ class WhenTheXtextVersionIsNotSet extends AbstractIntegrationTest {
 
 			generateXtext.classpath.from(configurations.libraries)
 
-			tasks.register('printXtextVersion') {
-				def version = xtext.version
-				doLast {
-					println "Xtext version: ${version.get()}"
-				}
-			}
+			«printValuesTask('printXtextVersion', 'Xtext version' -> 'xtext.version')»
 		'''
 		createFile('src/main/xtend/HelloWorld.xtend', 'class HelloWorld {}')
 
@@ -59,12 +54,7 @@ class WhenTheXtextVersionIsNotSet extends AbstractIntegrationTest {
 				implementation 'org.eclipse.xtext:org.eclipse.xtend.lib:«xtextVersion»'
 			}
 
-			tasks.register('printXtextVersion') {
-				def version = xtext.version
-				doLast {
-					println "Xtext version: ${version.get()}"
-				}
-			}
+			«printValuesTask('printXtextVersion', 'Xtext version' -> 'xtext.version')»
 		'''
 
 		val result = build('printXtextVersion')

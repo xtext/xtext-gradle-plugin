@@ -85,6 +85,68 @@ abstract class AbstractIntegrationTest {
 		}
 	'''
 
+	/**
+	 * A build script for a project without Java that uses the test languages for the models in src/main/models.
+	 */
+	protected def CharSequence getPlainLanguageBuildScript() '''
+		apply plugin: 'org.xtext.builder'
+
+		«testLanguages»
+
+		xtext.sourceSets {
+			main {
+				sources.srcDir 'src/main/models'
+			}
+		}
+	'''
+
+	/**
+	 * A model with an entity without features in the package shop.
+	 */
+	protected def CharSequence entity(String name) '''
+		package shop {
+			entity «name» {
+			}
+		}
+	'''
+
+	/**
+	 * A model with a state machine in the package shop. It tracks an entity of that package and has a single state.
+	 */
+	protected def CharSequence statemachine(String name, String entity) '''
+		statemachine shop.«name» for shop.«entity»
+
+		state open
+		end
+	'''
+
+	/**
+	 * A task that prints a line "label: value" for each label and provider. The providers are Groovy expressions.
+	 */
+	@SafeVarargs
+	protected static def CharSequence printValuesTask(String name, Pair<String, String>... labeledProviders) '''
+		tasks.register('«name»') {
+			def values = [«FOR provider : labeledProviders SEPARATOR ', '»'«provider.key»': «provider.value»«ENDFOR»]
+			doLast {
+				values.each { label, value -> println "${label}: ${value.get()}" }
+			}
+		}
+	'''
+
+	/**
+	 * A task that prints a line "label: name" for each of some files. The files are a Groovy expression. They are the
+	 * inputs of the task, so the tasks that create them run first.
+	 */
+	protected def CharSequence printFileNamesTask(String name, Pair<String, String> labeledFiles) '''
+		tasks.register('«name»') {
+			def printedFiles = «labeledFiles.value»
+			inputs.files(printedFiles)
+			doLast {
+				printedFiles.each { println "«labeledFiles.key»: ${it.name}" }
+			}
+		}
+	'''
+
 	def BuildTask getXtextTask(BuildResult buildResult) {
 		buildResult.getXtextTask(rootProject)
 	}
@@ -96,6 +158,11 @@ abstract class AbstractIntegrationTest {
 
 	def OutputSnapshot snapshot(File baseDir) {
 		new OutputSnapshot(baseDir)
+	}
+
+	def DebugInfo debugInfo(File classFile) {
+		classFile.shouldExist
+		new DebugInfo(classFile)
 	}
 
 	/**

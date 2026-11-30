@@ -39,12 +39,7 @@ class WhenLanguagesReferToEachOther extends AbstractIntegrationTest {
 			state paid
 			end
 		''')
-		createFile('src/main/resources/Customer.dmodel', '''
-			package shop {
-				entity Customer {
-				}
-			}
-		''')
+		createFile('src/main/resources/Customer.dmodel', entity('Customer'))
 	}
 
 	@Test

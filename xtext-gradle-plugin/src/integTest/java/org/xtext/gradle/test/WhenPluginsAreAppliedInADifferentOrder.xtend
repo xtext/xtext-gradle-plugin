@@ -17,12 +17,7 @@ class WhenPluginsAreAppliedInADifferentOrder extends AbstractIntegrationTest {
 
 			apply plugin: 'org.xtext.xtend'
 
-			tasks.register('printEncoding') {
-				def encoding = tasks.named('generateXtext').flatMap { it.options.encoding }
-				doLast {
-					println "encoding: ${encoding.get()}"
-				}
-			}
+			«printValuesTask('printEncoding', 'encoding' -> "tasks.named('generateXtext').flatMap { it.options.encoding }")»
 		'''
 
 		val result = build('printEncoding')
@@ -64,16 +59,11 @@ class WhenPluginsAreAppliedInADifferentOrder extends AbstractIntegrationTest {
 			}
 
 			apply plugin: 'org.xtext.xtend'
-
-			tasks.register('printXtend') {
-				def setup = xtext.languages.xtend.setup
-				def sourceInstaller = xtext.languages.xtend.debugger.sourceInstaller
-				doLast {
-					println "setup: ${setup.get()}"
-					println "sourceInstaller: ${sourceInstaller.get()}"
-				}
-			}
 		'''
+		buildFile << printValuesTask('printXtend',
+			'setup' -> 'xtext.languages.xtend.setup',
+			'sourceInstaller' -> 'xtext.languages.xtend.debugger.sourceInstaller'
+		)
 
 		val result = build('printXtend')
 
@@ -93,16 +83,11 @@ class WhenPluginsAreAppliedInADifferentOrder extends AbstractIntegrationTest {
 			}
 
 			apply plugin: 'java'
-
-			tasks.register('printJava') {
-				def setup = xtext.languages.java.setup
-				def qualifiedName = xtext.languages.java.qualifiedName
-				doLast {
-					println "setup: ${setup.get()}"
-					println "qualifiedName: ${qualifiedName.get()}"
-				}
-			}
 		'''
+		buildFile << printValuesTask('printJava',
+			'setup' -> 'xtext.languages.java.setup',
+			'qualifiedName' -> 'xtext.languages.java.qualifiedName'
+		)
 
 		val result = build('printJava')
 

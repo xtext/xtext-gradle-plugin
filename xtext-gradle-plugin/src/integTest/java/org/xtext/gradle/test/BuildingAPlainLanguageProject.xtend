@@ -9,17 +9,7 @@ class BuildingAPlainLanguageProject extends AbstractIntegrationTest {
 
 	override setup() {
 		super.setup
-		buildFile << '''
-			apply plugin: 'org.xtext.builder'
-
-			«testLanguages»
-
-			xtext.sourceSets {
-				main {
-					sources.srcDir 'src/main/models'
-				}
-			}
-		'''
+		buildFile << plainLanguageBuildScript
 	}
 
 	@Test
@@ -227,17 +217,12 @@ class BuildingAPlainLanguageProject extends AbstractIntegrationTest {
 				xtextLanguages 'org.eclipse.xtend:org.eclipse.xtend.lib:2.35.0'
 			}
 
-			tasks.register('printXtextClasspath') {
-				def xtextClasspath = generateXtext.xtextClasspath
-				doLast {
-					xtextClasspath.each { println it.name }
-				}
-			}
+			«printFileNamesTask('printXtextClasspath', 'on the Xtext classpath' -> 'generateXtext.xtextClasspath')»
 		'''
 
 		val output = build('printXtextClasspath').output
 
-		assertTrue(output.contains('''org.eclipse.xtend.lib-«xtextVersion».jar'''))
+		assertTrue(output.contains('''on the Xtext classpath: org.eclipse.xtend.lib-«xtextVersion».jar'''))
 		assertFalse(output.contains('org.eclipse.xtend.lib-2.35.0.jar'))
 	}
 

@@ -34,12 +34,7 @@ class WhenModelsArePublished extends AbstractIntegrationTest {
 
 			«publish('java')»
 		'''
-		library.createFile('src/main/java/Order.dmodel', '''
-			package shop {
-				entity Order {
-				}
-			}
-		''')
+		library.createFile('src/main/java/Order.dmodel', entity('Order'))
 		consumer = createSubProject("consumer")
 		consumer.buildFile = '''
 			apply plugin: 'java'
@@ -58,12 +53,7 @@ class WhenModelsArePublished extends AbstractIntegrationTest {
 				xtextModels 'org.example:library:1.0'
 			}
 		'''
-		consumer.createFile('src/main/resources/OrderStatus.statemachine', '''
-			statemachine shop.OrderStatus for shop.Order
-
-			state open
-			end
-		''')
+		consumer.createFile('src/main/resources/OrderStatus.statemachine', statemachine('OrderStatus', 'Order'))
 	}
 
 	private def publish(String component) '''
@@ -117,23 +107,13 @@ class WhenModelsArePublished extends AbstractIntegrationTest {
 
 			«publish('java')»
 		'''
-		base.createFile('src/main/java/Customer.dmodel', '''
-			package shop {
-				entity Customer {
-				}
-			}
-		''')
+		base.createFile('src/main/java/Customer.dmodel', entity('Customer'))
 		library.buildFile << '''
 			dependencies {
 				xtextModels project('«base.path»')
 			}
 		'''
-		consumer.createFile('src/main/resources/CustomerStatus.statemachine', '''
-			statemachine shop.CustomerStatus for shop.Customer
-
-			state new
-			end
-		''')
+		consumer.createFile('src/main/resources/CustomerStatus.statemachine', statemachine('CustomerStatus', 'Customer'))
 		build(base.path + ':publish', library.path + ':publish')
 
 		build(consumer.path + ':generateXtext')

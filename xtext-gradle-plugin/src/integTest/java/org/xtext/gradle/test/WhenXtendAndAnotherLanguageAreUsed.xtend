@@ -77,11 +77,7 @@ class WhenXtendAndAnotherLanguageAreUsed extends AbstractXtendIntegrationTest {
 	}
 
 	private def createModelAndXtendClass() {
-		createFile('src/main/resources/shop/Customer.dmodel', '''
-			package shop {
-				entity Customer {}
-			}
-		''')
+		createFile('src/main/resources/shop/Customer.dmodel', entity('Customer'))
 		createFile('src/main/java/shop/Report.xtend', '''
 			package shop
 

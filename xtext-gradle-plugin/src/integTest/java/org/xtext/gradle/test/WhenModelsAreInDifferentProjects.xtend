@@ -26,18 +26,8 @@ class WhenModelsAreInDifferentProjects extends AbstractIntegrationTest {
 				implementation project('«upStreamProject.path»')
 			}
 		'''
-		order = upStreamProject.createFile('src/main/resources/Order.dmodel', '''
-			package shop {
-				entity Order {
-				}
-			}
-		''')
-		downStreamProject.createFile('src/main/resources/OrderStatus.statemachine', '''
-			statemachine shop.OrderStatus for shop.Order
-
-			state open
-			end
-		''')
+		order = upStreamProject.createFile('src/main/resources/Order.dmodel', entity('Order'))
+		downStreamProject.createFile('src/main/resources/OrderStatus.statemachine', statemachine('OrderStatus', 'Order'))
 	}
 
 	private def getJavaProject() '''
@@ -105,12 +95,7 @@ class WhenModelsAreInDifferentProjects extends AbstractIntegrationTest {
 
 			xtext.sourceSets.main.sources.srcDir(writeCustomer)
 		'''
-		downStreamProject.createFile('src/main/resources/CustomerStatus.statemachine', '''
-			statemachine shop.CustomerStatus for shop.Customer
-
-			state active
-			end
-		''')
+		downStreamProject.createFile('src/main/resources/CustomerStatus.statemachine', statemachine('CustomerStatus', 'Customer'))
 
 		build(downStreamProject.path + ':generateXtext')
 	}
@@ -232,12 +217,7 @@ class WhenModelsAreInDifferentProjects extends AbstractIntegrationTest {
 	def void aProjectSeesTheUpStreamModelsAfterAnotherProjectSawAnotherVersionOfThem() {
 		val otherDownStreamProject = createSubProject("otherDownStream")
 		otherDownStreamProject.buildFile = downStreamProject.buildFile.contentAsString
-		otherDownStreamProject.createFile('src/main/resources/Customer.dmodel', '''
-			package shop {
-				entity Customer {
-				}
-			}
-		''')
+		otherDownStreamProject.createFile('src/main/resources/Customer.dmodel', entity('Customer'))
 		val originalOrder = order.contentAsString
 		build('generateXtext')
 
@@ -254,12 +234,7 @@ class WhenModelsAreInDifferentProjects extends AbstractIntegrationTest {
 
 	@Test
 	def void anotherDaemonOnlyGeneratesTheDownStreamModelsThatChanged() {
-		downStreamProject.createFile('src/main/resources/OrderPayment.statemachine', '''
-			statemachine shop.OrderPayment for shop.Order
-
-			state unpaid
-			end
-		''')
+		downStreamProject.createFile('src/main/resources/OrderPayment.statemachine', statemachine('OrderPayment', 'Order'))
 		build('generateXtext')
 
 		inAnotherDaemon [
@@ -292,12 +267,7 @@ class WhenModelsAreInDifferentProjects extends AbstractIntegrationTest {
 	@Test
 	def void theDownStreamCodeIsTakenFromTheCacheInAnotherLocation() {
 		useLocalBuildCache
-		downStreamProject.createFile('src/main/resources/OrderPayment.statemachine', '''
-			statemachine shop.OrderPayment for shop.Order
-
-			state unpaid
-			end
-		''')
+		downStreamProject.createFile('src/main/resources/OrderPayment.statemachine', statemachine('OrderPayment', 'Order'))
 		build('generateXtext', '--build-cache')
 
 		relocate
@@ -336,12 +306,7 @@ class WhenModelsAreInDifferentProjects extends AbstractIntegrationTest {
 	@Test
 	def void afterAFailedBuildOnlyTheDownStreamModelsThatReferToAnUpStreamChangeAreGeneratedAgain() {
 		createUnrelatedModels
-		val broken = downStreamProject.createFile('src/main/resources/Broken.statemachine', '''
-			statemachine shop.Broken for shop.Order
-
-			state open
-			end
-		''')
+		val broken = downStreamProject.createFile('src/main/resources/Broken.statemachine', statemachine('Broken', 'Order'))
 		val valid = broken.contentAsString
 		build('generateXtext')
 		val snapshot = snapshot(downStreamProject.projectDir)
@@ -411,18 +376,8 @@ class WhenModelsAreInDifferentProjects extends AbstractIntegrationTest {
 	}
 
 	private def void createUnrelatedModels() {
-		upStreamProject.createFile('src/main/resources/Unrelated.dmodel', '''
-			package shop {
-				entity Unrelated {
-				}
-			}
-		''')
-		downStreamProject.createFile('src/main/resources/UnrelatedStatus.statemachine', '''
-			statemachine shop.UnrelatedStatus for shop.Unrelated
-
-			state open
-			end
-		''')
+		upStreamProject.createFile('src/main/resources/Unrelated.dmodel', entity('Unrelated'))
+		downStreamProject.createFile('src/main/resources/UnrelatedStatus.statemachine', statemachine('UnrelatedStatus', 'Unrelated'))
 	}
 
 	@Test

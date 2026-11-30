@@ -19,12 +19,7 @@ class WhenModelsAreInALibrary extends AbstractIntegrationTest {
 		library.buildFile = '''
 			apply plugin: 'java-library'
 		'''
-		library.createFile('src/main/resources/Order.dmodel', '''
-			package shop {
-				entity Order {
-				}
-			}
-		''')
+		library.createFile('src/main/resources/Order.dmodel', entity('Order'))
 		consumer = createSubProject("consumer")
 		consumer.buildFile = '''
 			apply plugin: 'java'
@@ -32,12 +27,7 @@ class WhenModelsAreInALibrary extends AbstractIntegrationTest {
 
 			«testLanguages»
 		'''
-		consumer.createFile('src/main/resources/OrderStatus.statemachine', '''
-			statemachine shop.OrderStatus for shop.Order
-
-			state open
-			end
-		''')
+		consumer.createFile('src/main/resources/OrderStatus.statemachine', statemachine('OrderStatus', 'Order'))
 	}
 
 	@Test
@@ -96,13 +86,7 @@ class WhenModelsAreInALibrary extends AbstractIntegrationTest {
 				xtextModels 'com.google.guava:guava:33.5.0-jre'
 			}
 
-			tasks.register('printModelpath') {
-				def modelpath = generateXtext.modelpath
-				inputs.files(modelpath)
-				doLast {
-					modelpath.each { println "on the model path: ${it.name}" }
-				}
-			}
+			«printFileNamesTask('printModelpath', 'on the model path' -> 'generateXtext.modelpath')»
 		'''
 
 		val result = build(consumer.path + ':printModelpath')

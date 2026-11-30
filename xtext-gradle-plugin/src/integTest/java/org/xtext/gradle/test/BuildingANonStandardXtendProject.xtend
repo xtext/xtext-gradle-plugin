@@ -31,8 +31,8 @@ class BuildingANonStandardXtendProject extends AbstractXtendIntegrationTest {
 
 		val output = build('printJavaVersions').output
 
-		assertTrue(output.contains('generateXtext generates Java 11'))
-		assertTrue(output.contains('generateTestXtext generates Java 17'))
+		assertTrue(output.contains('generateXtext generates Java: 11'))
+		assertTrue(output.contains('generateTestXtext generates Java: 17'))
 	}
 
 	@Test
@@ -44,8 +44,8 @@ class BuildingANonStandardXtendProject extends AbstractXtendIntegrationTest {
 
 		val output = build('printJavaVersions').output
 
-		assertTrue(output.contains('generateXtext generates Java 11'))
-		assertTrue(output.contains('generateTestXtext generates Java 17'))
+		assertTrue(output.contains('generateXtext generates Java: 11'))
+		assertTrue(output.contains('generateTestXtext generates Java: 17'))
 	}
 
 	@Test
@@ -57,22 +57,16 @@ class BuildingANonStandardXtendProject extends AbstractXtendIntegrationTest {
 
 		val output = build('printJavaVersions').output
 
-		assertTrue(output.contains('generateXtext generates Java 11'))
-		assertTrue(output.contains('generateTestXtext generates Java 11'))
+		assertTrue(output.contains('generateXtext generates Java: 11'))
+		assertTrue(output.contains('generateTestXtext generates Java: 11'))
 	}
 
 	override setup() {
 		super.setup
-		buildFile << '''
-			tasks.register('printJavaVersions') {
-				def javaVersions = tasks.withType(org.xtext.gradle.tasks.XtextGenerate).collectEntries { generator ->
-					[generator.name, generator.languages.xtend.javaSourceLevel]
-				}
-				doLast {
-					javaVersions.each { generator, javaVersion -> println "${generator} generates Java ${javaVersion.get()}" }
-				}
-			}
-		'''
+		buildFile << printValuesTask('printJavaVersions',
+			'generateXtext generates Java' -> "tasks.named('generateXtext').flatMap { it.languages.xtend.javaSourceLevel }",
+			'generateTestXtext generates Java' -> "tasks.named('generateTestXtext').flatMap { it.languages.xtend.javaSourceLevel }"
+		)
 	}
 
 	@Test

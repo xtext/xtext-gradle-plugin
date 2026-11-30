@@ -1,13 +1,6 @@
 package org.xtext.gradle.test
 
-import java.io.File
-import java.util.List
 import org.junit.Test
-import org.objectweb.asm.ClassReader
-import org.objectweb.asm.ClassVisitor
-import org.objectweb.asm.Label
-import org.objectweb.asm.MethodVisitor
-import org.objectweb.asm.Opcodes
 import org.xtext.gradle.internal.XtextEclipsePreferences
 
 import static org.junit.Assert.*
@@ -185,7 +178,7 @@ class WhenEveryOptionIsSet extends AbstractIntegrationTest {
 		assertTrue(generated, generated.contains('Copyright My Cool Company'))
 		assertTrue(generated, generated.contains('date = '))
 		assertFalse(generated, generated.contains('@SuppressWarnings'))
-		assertTrue(new String(file('build/classes/java/main/HelloWorld.class').content, "ISO-8859-1").contains('SMAP'))
+		assertTrue(debugInfo(file('build/classes/java/main/HelloWorld.class')).sourceMap.contains('SMAP'))
 		file('build/copy/HelloWorld.java').shouldExist
 		val prefs = new XtextEclipsePreferences(projectDir, 'org.eclipse.xtend.core.Xtend')
 		prefs.load
@@ -313,7 +306,7 @@ class WhenEveryOptionIsSet extends AbstractIntegrationTest {
 		assertTrue(generated, generated.contains('date = '))
 		assertFalse(generated, generated.contains('@SuppressWarnings'))
 		assertTrue(generated, generated.contains('_xifexpression'))
-		val helloWorld = file('build/classes/java/main/HelloWorld.class')
+		val helloWorld = debugInfo(file('build/classes/java/main/HelloWorld.class'))
 		assertEquals('HelloWorld.xtend', helloWorld.sourceFile)
 		assertFalse(helloWorld.localVariables.toString, helloWorld.localVariables.contains('_xifexpression'))
 		file('test/xtend-gen/HelloWorldTest.java').shouldExist
@@ -342,29 +335,5 @@ class WhenEveryOptionIsSet extends AbstractIntegrationTest {
 		build('generateXtext')
 
 		snapshot.assertChangedClasses('Changed', 'Unchanged')
-	}
-
-	private def String getSourceFile(File classFile) {
-		val sourceFiles = <String>newArrayList
-		new ClassReader(classFile.content).accept(new ClassVisitor(Opcodes.ASM9) {
-			override visitSource(String source, String debug) {
-				sourceFiles += source
-			}
-		}, 0)
-		sourceFiles.head
-	}
-
-	private def List<String> getLocalVariables(File classFile) {
-		val names = <String>newArrayList
-		new ClassReader(classFile.content).accept(new ClassVisitor(Opcodes.ASM9) {
-			override visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
-				new MethodVisitor(Opcodes.ASM9) {
-					override visitLocalVariable(String name, String descriptor, String signature, Label start, Label end, int index) {
-						names += name
-					}
-				}
-			}
-		}, 0)
-		names
 	}
 }

@@ -33,11 +33,7 @@ class WhenALanguageHasSeveralOutlets extends AbstractIntegrationTest {
 
 	@Test
 	def void theFilesOfAnOutletForResourcesAreResources() {
-		createFile('src/test/resources/shop/Supplier.dmodel', '''
-			package shop {
-				entity Supplier {}
-			}
-		''')
+		createFile('src/test/resources/shop/Supplier.dmodel', entity('Supplier'))
 
 		build('testClasses')
 
@@ -64,11 +60,7 @@ class WhenALanguageHasSeveralOutlets extends AbstractIntegrationTest {
 
 	@Test
 	def void aFileOfTheOutletIsRemovedWithItsModel() {
-		createFile('src/main/resources/shop/Supplier.dmodel', '''
-			package shop {
-				entity Supplier {}
-			}
-		''')
+		createFile('src/main/resources/shop/Supplier.dmodel', entity('Supplier'))
 		build('generateXtext')
 
 		file('src/main/resources/shop/Customer.dmodel').delete

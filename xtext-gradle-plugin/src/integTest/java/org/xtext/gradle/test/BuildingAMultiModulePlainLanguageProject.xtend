@@ -14,27 +14,15 @@ class BuildingAMultiModulePlainLanguageProject extends AbstractIntegrationTest {
 		super.setup
 		upStreamProject = createSubProject("upStream")
 		downStreamProject = createSubProject("downStream")
-		upStreamProject.buildFile = plainLanguageProject
+		upStreamProject.buildFile = plainLanguageBuildScript
 		downStreamProject.buildFile = '''
-			«plainLanguageProject»
+			«plainLanguageBuildScript»
 
 			dependencies {
 				xtextModels project('«upStreamProject.path»')
 			}
 		'''
 	}
-
-	private def getPlainLanguageProject() '''
-		apply plugin: 'org.xtext.builder'
-
-		«testLanguages»
-
-		xtext.sourceSets {
-			main {
-				sources.srcDir 'src/main/models'
-			}
-		}
-	'''
 
 	@Test
 	def void upStreamModelsCanBeReferenced() {
@@ -53,7 +41,7 @@ class BuildingAMultiModulePlainLanguageProject extends AbstractIntegrationTest {
 	def void theModelsOfADependencyOfADependencyCanBeReferenced() {
 		val furtherDownStreamProject = createSubProject("furtherDownStream")
 		furtherDownStreamProject.buildFile = '''
-			«plainLanguageProject»
+			«plainLanguageBuildScript»
 
 			dependencies {
 				xtextModels project('«downStreamProject.path»')
@@ -94,7 +82,7 @@ class BuildingAMultiModulePlainLanguageProject extends AbstractIntegrationTest {
 	@Test
 	def void modelsOfAProjectThatIsNotADependencyCannotBeReferenced() {
 		val unrelatedProject = createSubProject("unrelated")
-		unrelatedProject.buildFile = plainLanguageProject
+		unrelatedProject.buildFile = plainLanguageBuildScript
 		upStreamProject.createFile("src/main/models/A.dmodel", '''entity A {}''')
 		val unrelated = unrelatedProject.createFile("src/main/models/C.dmodel", '''entity C {}''')
 		build("generateXtext")
@@ -120,13 +108,7 @@ class BuildingAMultiModulePlainLanguageProject extends AbstractIntegrationTest {
 				xtextLanguages project('«languageProject.path»')
 			}
 
-			tasks.register('printXtextClasspath') {
-				def xtextClasspath = generateXtext.xtextClasspath
-				inputs.files(xtextClasspath)
-				doLast {
-					xtextClasspath.each { println "on the Xtext classpath: ${it.name}" }
-				}
-			}
+			«printFileNamesTask('printXtextClasspath', 'on the Xtext classpath' -> 'generateXtext.xtextClasspath')»
 		'''
 
 		val result = build('''«upStreamProject.path»:printXtextClasspath''')
