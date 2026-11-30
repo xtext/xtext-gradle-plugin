@@ -48,6 +48,8 @@ import org.xtext.gradle.internal.MinimumVersions
 import org.xtext.gradle.internal.XtextBuilders
 import org.xtext.gradle.internal.XtextLibraries
 
+import static org.xtext.gradle.internal.FilesWithExtensions.*
+
 class XtextBuilderPlugin implements Plugin<Project> {
 
 	static val MODEL_JAR = "xtext-model-jar"
@@ -279,14 +281,7 @@ class XtextBuilderPlugin implements Plugin<Project> {
 	}
 
 	private def FileTree modelsIn(XtextSourceSet sourceSet) {
-		val patterns = modelFileExtensions.map["**/*." + it]
-		sourceSet.sources.matching [
-			if (patterns.empty) {
-				exclude("**")
-			} else {
-				include(patterns)
-			}
-		]
+		withExtensions(sourceSet.sources, modelFileExtensions)
 	}
 
 	private def Set<String> getModelFileExtensions() {

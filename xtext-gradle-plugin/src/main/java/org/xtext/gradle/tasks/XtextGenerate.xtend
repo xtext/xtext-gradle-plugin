@@ -41,6 +41,7 @@ import org.xtext.gradle.internal.protocol.GradleOutputConfig
 import org.xtext.gradle.internal.XtextBuilders
 
 import static java.nio.charset.StandardCharsets.UTF_8
+import static org.xtext.gradle.internal.FilesWithExtensions.*
 
 /**
  * Validates the files of Xtext languages and generates code from them.
@@ -148,14 +149,7 @@ abstract class XtextGenerate extends DefaultTask {
 	@IgnoreEmptyDirectories
 	@PathSensitive(PathSensitivity.ABSOLUTE)
 	def FileTree getMainSources() {
-		val patterns = languages.filter[!outlets.empty].map[fileExtensions.get].flatten.map["**/*." + it].toSet
-		sources.asFileTree.matching [
-			if (patterns.empty) {
-				exclude("**")
-			} else {
-				include(patterns)
-			}
-		]
+		withExtensions(sources.asFileTree, languages.filter[!outlets.empty].map[fileExtensions.get].flatten)
 	}
 
 	@ServiceReference(XtextBuilders.NAME)
@@ -215,14 +209,13 @@ abstract class XtextGenerate extends DefaultTask {
 	}
 
 	private def List<FileCollection> readFromModelpath() {
-		val patterns = modelpathFileExtensions.map["**/*." + it]
-		if (patterns.empty) {
+		val extensions = modelpathFileExtensions
+		if (extensions.empty) {
 			return emptyList
 		}
 		modelpath.files.map [ modelpathEntry |
 			val entry = modelpath.filter(new IsEntry(modelpathEntry))
-			val modelsInFolder = entry.asFileTree.matching[include(patterns)]
-			#[entry.filter(new IsArchive), modelsInFolder]
+			#[entry.filter(new IsArchive), withExtensions(entry.asFileTree, extensions)]
 		].flatten.toList
 	}
 
