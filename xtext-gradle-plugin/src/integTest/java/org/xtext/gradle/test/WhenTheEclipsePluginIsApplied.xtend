@@ -195,6 +195,20 @@ class WhenTheEclipsePluginIsApplied extends AbstractIntegrationTest {
 	}
 
 	@Test
+	def void theJavaVersionIsTakenFromTheToolchain() {
+		buildFile.content = buildFile.contentAsString.replace(
+			"java.sourceCompatibility = '1.8'",
+			"java.toolchain.languageVersion = JavaLanguageVersion.of(17)"
+		)
+
+		build('xtextEclipseSettings')
+
+		val prefs = new XtextEclipsePreferences(projectDir, 'org.eclipse.xtend.core.Xtend')
+		prefs.load
+		prefs.shouldContain('targetJavaVersion', 'JAVA17')
+	}
+
+	@Test
 	def void settingsFromSomeoneElseAreKept() {
 		build('xtextEclipseSettings')
 		val editedInEclipse = new XtextEclipsePreferences(projectDir, 'org.eclipse.xtend.core.Xtend')
