@@ -25,7 +25,6 @@ public class GradleBuildRequest {
 	private final Set<File> sourceFolders = Sets.newHashSet();
 	private final Map<String, GradleGeneratorConfig> generatorConfigsByLanguage = Maps.newHashMap();
 	private final Map<String, Map<String, String>> preferencesByLanguage = Maps.newHashMap();
-	private File classesDir;
 	private File javaHome;
 	private Integer javaRelease;
 
@@ -81,14 +80,6 @@ public class GradleBuildRequest {
 
 	public Set<File> getSourceFolders() {
 		return sourceFolders;
-	}
-
-	public File getClassesDir() {
-		return classesDir;
-	}
-
-	public void setClassesDir(File classesDir) {
-		this.classesDir = classesDir;
 	}
 
 	/**
