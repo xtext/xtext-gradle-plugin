@@ -19,6 +19,7 @@ import org.gradle.api.attributes.Category
 import org.gradle.api.attributes.LibraryElements
 import org.gradle.api.attributes.Usage
 import org.gradle.api.attributes.java.TargetJvmEnvironment
+import org.gradle.api.component.AdhocComponentWithVariants
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.FileCollection
 import org.gradle.api.file.FileTree
@@ -256,13 +257,14 @@ class XtextBuilderPlugin implements Plugin<Project> {
 			reproducibleFileOrder = true
 			from([modelsIn(sourceSet)] as Callable<FileTree>)
 		]
-		project.configurations.create("xtextModelElements") [
+		val modelElements = project.configurations.create("xtextModelElements") [
 			description = "The models that other projects can refer to."
 			canBeResolved = false
 			extendsFrom(models)
 			attributes[describeAsModelJar]
 			outgoing.artifact(modelsJar)
 		]
+		publishWithJavaLibrary(modelElements)
 	}
 
 	private def FileTree modelsIn(XtextSourceSet sourceSet) {
@@ -278,6 +280,20 @@ class XtextBuilderPlugin implements Plugin<Project> {
 
 	private def Set<String> getModelFileExtensions() {
 		xtext.languages.filter[usesModelpath.get].map[fileExtensions.get].flatten.toSet
+	}
+
+	/**
+	 * Adds the jar with the models to what is published for a Java library. A project without models publishes none.
+	 */
+	private def publishWithJavaLibrary(Configuration modelElements) {
+		project.pluginManager.withPlugin("java") [
+			val javaLibrary = project.components.getByName("java") as AdhocComponentWithVariants
+			javaLibrary.addVariantsFromConfiguration(modelElements) [
+				if (modelFileExtensions.empty) {
+					skip
+				}
+			]
+		]
 	}
 
 	/**

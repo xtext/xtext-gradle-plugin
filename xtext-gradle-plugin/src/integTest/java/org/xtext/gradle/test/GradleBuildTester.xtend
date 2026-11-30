@@ -26,6 +26,7 @@ class GradleBuildTester extends ExternalResource {
 	val temp = new TemporaryFolder
 	ProjectUnderTest rootProject
 	GradleRunner gradle
+	boolean isolatedProjects = true
 
 	override protected before() throws Throwable {
 		temp.create
@@ -43,6 +44,14 @@ class GradleBuildTester extends ExternalResource {
 
 	def ProjectUnderTest getRootProject() {
 		rootProject
+	}
+
+	/**
+	 * Builds with the configuration cache, but without isolated projects. This is for builds that isolated projects
+	 * does not support on every Gradle version.
+	 */
+	def void switchOffIsolatedProjects() {
+		isolatedProjects = false
 	}
 
 	def BuildResult build(String... tasks) {
@@ -64,7 +73,7 @@ class GradleBuildTester extends ExternalResource {
 			"-Dhttp.socketTimeout=120000",
 			"-s",
 			"--warning-mode=fail",
-			isolatedProjectsArgument
+			if (isolatedProjects) isolatedProjectsArgument else "--configuration-cache"
 		]
 	}
 
