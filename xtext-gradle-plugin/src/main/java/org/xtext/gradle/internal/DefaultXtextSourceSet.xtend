@@ -30,27 +30,22 @@ class DefaultXtextSourceSet implements XtextSourceSet {
 	}
 
 	override getGeneratorTaskName() {
-		if (name == "main") {
-			"generateXtext"
-		} else {
-			"generate" + name.toFirstUpper + "Xtext"
-		}
+		"generate" + prefixed("xtext").toFirstUpper
 	}
 
 	override getToolingConfigurationName() {
-		if (name == "main") {
-			"xtextTooling"
-		} else {
-			name + "XtextTooling"
-		}
+		prefixed("xtextTooling")
 	}
 
 	override getModelsConfigurationName() {
-		if (name == "main") {
-			"xtextModels"
-		} else {
-			name + "XtextModels"
-		}
+		prefixed("xtextModels")
+	}
+
+	/**
+	 * The name itself for the main source set. For the other source sets, the name of the source set comes first.
+	 */
+	private def prefixed(String name) {
+		if (this.name == "main") name else this.name + name.toFirstUpper
 	}
 
 	override String toString() {
