@@ -85,5 +85,22 @@ class WhenModelsAreInALibrary extends AbstractIntegrationTest {
 		val result = build(consumer.path + ':printModelpath')
 
 		assertTrue(result.output.contains("on the model path: guava-33.5.0-jre.jar"))
+		assertTrue(result.output, result.output.contains("on the model path: failureaccess-"))
+	}
+
+	@Test
+	def void theModelsOfALibraryThatWasRemovedCannotBeReferredTo() {
+		val dependency = '''
+			dependencies {
+				xtextModels project('«library.path»')
+			}
+		'''
+		consumer.buildFile << dependency
+		build(consumer.path + ':generateXtext')
+
+		consumer.buildFile.content = consumer.buildFile.contentAsString.replace(dependency, '')
+		val result = buildAndFail(consumer.path + ':generateXtext')
+
+		assertTrue(result.output.contains("Couldn't resolve reference to Entity 'shop.Order'"))
 	}
 }
