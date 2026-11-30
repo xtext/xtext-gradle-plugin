@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -37,7 +38,8 @@ import com.google.common.collect.Lists;
 import com.google.common.hash.HashCode;
 
 /**
- * The index of the sources of a generator task and the files generated from them, as it is stored on disk.
+ * The index of the sources of a generator task and the files generated from them, as it is stored on disk, together
+ * with the classes on the classpath that the sources refer to.
  * <p>
  * The file has no absolute paths, so that it can be read in another location. A location on the model path is stored
  * as the hash of its entry and the path within that entry. Other files are stored relative to the project directory.
@@ -83,14 +85,15 @@ public class IndexFile {
 		}
 	}
 
-	public static IndexState read(File file, URI projectDir, List<ModelpathEntry> modelpath) throws IOException {
+	public static BuildState read(File file, URI projectDir, List<ModelpathEntry> modelpath) throws IOException {
 		try (Reader reader = new Reader(file, projectDir, modelpath)) {
 			Header header = reader.readHeader();
 			if (header == null) {
 				throw new IOException("The index has another format");
 			}
 			reader.useModelpath(header.modelpath);
-			return reader.readIndexState();
+			IndexState index = reader.readIndexState();
+			return new BuildState(index, reader.readClasspathSnapshot());
 		} catch (RuntimeException e) {
 			throw new IOException("The index is damaged", e);
 		}
@@ -99,13 +102,14 @@ public class IndexFile {
 	/**
 	 * Writes the index to a temporary file first and then replaces the old one. If writing fails, the old one stays.
 	 */
-	public static void write(File file, URI projectDir, List<ModelpathEntry> modelpath, IndexState state)
+	public static void write(File file, URI projectDir, List<ModelpathEntry> modelpath, BuildState state)
 			throws IOException {
 		file.getParentFile().mkdirs();
 		File temporary = new File(file.getPath() + ".tmp");
 		try (Writer writer = new Writer(temporary, projectDir, modelpath)) {
 			writer.writeHeader();
-			writer.writeIndexState(state);
+			writer.writeIndexState(state.index());
+			writer.writeClasspathSnapshot(state.classpath());
 		}
 		Files.move(temporary.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
 	}
@@ -179,6 +183,16 @@ public class IndexFile {
 				for (URI source : sources) {
 					writeURI(source);
 				}
+			}
+		}
+
+		void writeClasspathSnapshot(ClasspathSnapshot snapshot) throws IOException {
+			List<String> classNames = new ArrayList<>(snapshot.getClasses().keySet());
+			Collections.sort(classNames);
+			writeNumber(classNames.size());
+			for (String className : classNames) {
+				writeQualifiedName(QualifiedName.create(className.split("\\.")));
+				out.writeLong(snapshot.getClasses().get(className).asLong());
 			}
 		}
 
@@ -398,6 +412,15 @@ public class IndexFile {
 				}
 			}
 			return new IndexState(new ResourceDescriptionsData(descriptions), fileMappings);
+		}
+
+		ClasspathSnapshot readClasspathSnapshot() throws IOException {
+			int classCount = readNumber();
+			Map<String, HashCode> classes = new HashMap<>(classCount);
+			for (int i = 0; i < classCount; i++) {
+				classes.put(readQualifiedName().toString(), HashCode.fromLong(in.readLong()));
+			}
+			return new ClasspathSnapshot(classes);
 		}
 
 		private IResourceDescription readResourceDescription() throws IOException {

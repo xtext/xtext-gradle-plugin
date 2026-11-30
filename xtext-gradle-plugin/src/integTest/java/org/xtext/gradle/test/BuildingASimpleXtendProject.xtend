@@ -1,6 +1,7 @@
 package org.xtext.gradle.test
 
 import java.util.zip.ZipFile
+import org.gradle.testkit.runner.TaskOutcome
 import org.junit.Test
 
 import static org.junit.Assert.*
@@ -105,9 +106,10 @@ class BuildingASimpleXtendProject extends AbstractXtendIntegrationTest {
 
 		//remove the main sources from the test classpath
 		buildFile << "sourceSets.test.compileClasspath = configurations.testCompileClasspath"
-		build("testClasses")
+		val result = build("testClasses")
 
-		snapshot.assertChangedClasses("DownStream")
+		result.task(":generateTestXtext").shouldBe(TaskOutcome.SUCCESS)
+		snapshot.assertChangedClasses()
 	}
 	
 

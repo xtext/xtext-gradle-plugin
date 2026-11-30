@@ -15,5 +15,6 @@ dependencies {
 	compileOnly "org.eclipse.xtext:org.eclipse.xtend.core:$minimumXtextVersion"
 	testImplementation "org.eclipse.xtext:org.eclipse.xtend.lib:$minimumXtextVersion"
 	testImplementation "org.eclipse.xtext:org.eclipse.xtext:$minimumXtextVersion"
+	testImplementation "org.eclipse.xtext:org.eclipse.xtext.common.types:$minimumXtextVersion"
 	testImplementation gradleApi()
 }

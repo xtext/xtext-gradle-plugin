@@ -69,6 +69,13 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 
 		val modelpath = indexModelpath(gradleRequest)
 		val stateOfGeneratedCode = if (gradleRequest.incremental) findStateOfGeneratedCode(gradleRequest, modelpath)
+		val classpath = gradleRequest.allClasspathEntries
+		val namesBefore = stateOfGeneratedCode?.index?.resourceDescriptions?.referencedNames
+		val currentClasses = if (stateOfGeneratedCode !== null && gradleRequest.classpathChanged) {
+			ClasspathSnapshot.take(classpath, namesBefore)
+		} else {
+			stateOfGeneratedCode?.classpath
+		}
 		val outlets = gradleRequest.generatorConfigsByLanguage.values.map[outputConfigs].flatten.toList
 		val transaction = new GeneratedFilesTransaction(new File(gradleRequest.temporaryDir, "stash"), outlets.map[target])
 
@@ -79,7 +86,8 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 					state = new IndexState
 				} else {
 					dirtyFiles = gradleRequest.dirtyFiles.map[URI.createFileURI(absolutePath)].toList
-					state = stateOfGeneratedCode
+					state = stateOfGeneratedCode.index
+					externalDeltas = stateOfGeneratedCode.classpath.findDeltas(currentClasses).toList
 					compareIndexWithSources(gradleRequest)
 				}
 				prepare(gradleRequest, validator, transaction)
@@ -94,7 +102,14 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 				throw new GradleException(validator.failureMessage)
 			}
 
-			IndexFile.write(gradleRequest.indexFile, request.baseDir, modelpath, result.indexState)
+			val resultingIndex = result.indexState
+			val names = resultingIndex.resourceDescriptions.referencedNames
+			val classes = if (currentClasses === null) {
+				ClasspathSnapshot.take(classpath, names)
+			} else {
+				currentClasses.withNames(classpath, namesBefore, names)
+			}
+			IndexFile.write(gradleRequest.indexFile, request.baseDir, modelpath, new BuildState(resultingIndex, classes))
 		} catch (Throwable failure) {
 			transaction.rollback
 			throw failure
@@ -143,7 +158,7 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 	 * when everything has to be generated again. That is the case when there is no usable index, or when the models on
 	 * the model path changed. A change of these models can affect every source.
 	 */
-	private def IndexState findStateOfGeneratedCode(GradleBuildRequest gradleRequest, List<ModelpathEntry> modelpath) {
+	private def BuildState findStateOfGeneratedCode(GradleBuildRequest gradleRequest, List<ModelpathEntry> modelpath) {
 		try {
 			val header = IndexFile.readHeader(gradleRequest.indexFile)
 			if (header === null || header.modelpath != modelpath.map[hash].toSet.toList) {
@@ -154,6 +169,19 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 			gradleRequest.logger.info("Generating everything again, because the index could not be read.", e)
 			null
 		}
+	}
+
+	/**
+	 * The names that the sources refer to, in lower case. They include the names of the classes that the sources use.
+	 */
+	private def Set<String> getReferencedNames(ResourceDescriptionsData index) {
+		val names = new HashSet<String>
+		for (description : index.allResourceDescriptions) {
+			for (name : description.importedNames) {
+				names += name.toString
+			}
+		}
+		names
 	}
 
 	/**

@@ -16,6 +16,7 @@ public class GradleBuildRequest {
 	private File projectDir;
 	private String projectName;
 	private boolean incremental;
+	private boolean classpathChanged;
 	private File indexFile;
 	private File temporaryDir;
 	private final Set<File> allFiles = Sets.newHashSet();
@@ -36,6 +37,17 @@ public class GradleBuildRequest {
 
 	public void setIncremental(boolean incremental) {
 		this.incremental = incremental;
+	}
+
+	/**
+	 * Whether a library on the classpath changed since the last successful build.
+	 */
+	public boolean isClasspathChanged() {
+		return classpathChanged;
+	}
+
+	public void setClasspathChanged(boolean classpathChanged) {
+		this.classpathChanged = classpathChanged;
 	}
 
 	/**

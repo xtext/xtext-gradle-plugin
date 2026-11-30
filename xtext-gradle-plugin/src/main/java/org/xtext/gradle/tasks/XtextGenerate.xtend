@@ -94,9 +94,14 @@ abstract class XtextGenerate extends DefaultTask {
 	}
 
 	/**
-	 * The libraries with the Java types that the sources can refer to.
+	 * The libraries with the Java types that the sources can refer to. When it changes, the builder only generates the
+	 * sources again that refer to a changed class. A class counts as changed when Xtext reads it differently, for
+	 * example when its members or their order change, but not when only the code of its methods changes. The builder
+	 * does not track changes to other files on the classpath. Models that the sources refer to belong on the model
+	 * path.
 	 */
 	@Classpath
+	@Incremental
 	abstract def ConfigurableFileCollection getClasspath()
 
 	/**
@@ -263,6 +268,7 @@ abstract class XtextGenerate extends DefaultTask {
 
 	private def addIncrementalInputs(GradleBuildRequest request, InputChanges inputs) {
 		request.incremental = options.incremental.get && inputs.incremental
+		request.classpathChanged = !inputs.getFileChanges(classpath).empty
 		inputs.getFileChanges(sources).filter[changeType != ChangeType.REMOVED].forEach[request.dirtyFiles += file]
 	}
 
