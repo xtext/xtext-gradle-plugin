@@ -293,6 +293,22 @@ class BuildingASimpleXtendProject extends AbstractXtendIntegrationTest {
 	}
 
 	@Test
+	def void aChangeToAnXtendFileOnTheModelpathRunsNothingAgain() {
+		createFile('src/main/java/A.xtend', 'class A {}')
+		val unused = createFile('unused/A.xtend', 'class A {}')
+		createFile('src/test/java/B.xtend', 'class B extends A {}')
+		buildFile << '''
+			generateTestXtext.modelpath.from('unused')
+		'''
+		build('generateTestXtext')
+
+		unused.content = 'class A { def void changed() {} }'
+		val result = build('generateTestXtext')
+
+		result.task(':generateTestXtext').shouldBeUpToDate
+	}
+
+	@Test
 	def void defaultMethodsAreInherited() {
 		file('src/main/java/I.java').content = '''
 			interface I {

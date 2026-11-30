@@ -153,6 +153,17 @@ class BuildingAPlainLanguageProject extends AbstractIntegrationTest {
 		assertTrue(result.output.contains("Couldn't resolve reference to Entity 'UpStream'"))
 	}
 
+	@Test
+	def void aChangeToAFileThatIsNoModelInAFolderOfTheModelpathRunsNothingAgain() {
+		putMainModelsOnTheModelpathOfTheTests
+		build("generateTestXtext")
+
+		createFile('src/main/models/notes.txt', 'Not a model')
+		val result = build("generateTestXtext")
+
+		result.task(':generateTestXtext').shouldBeUpToDate
+	}
+
 	private def void putMainModelsOnTheModelpathOfTheTests() {
 		buildFile << '''
 			xtext.sourceSets {

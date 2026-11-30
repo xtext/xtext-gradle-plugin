@@ -1,6 +1,10 @@
 package org.xtext.gradle.test
 
+import java.util.Collections
+import java.util.zip.ZipFile
 import org.junit.Test
+
+import static org.junit.Assert.*
 
 class WhenXtendAndAnotherLanguageAreUsed extends AbstractXtendIntegrationTest {
 
@@ -56,6 +60,20 @@ class WhenXtendAndAnotherLanguageAreUsed extends AbstractXtendIntegrationTest {
 		build('generateXtext')
 
 		snapshot.assertChangedClasses('Customer')
+	}
+
+	@Test
+	def void onlyTheModelsAreOfferedToOtherProjects() {
+		createModelAndXtendClass
+
+		build('xtextModelsJar')
+
+		val modelsJar = new ZipFile(file('build/libs/root-models.jar'))
+		try {
+			assertEquals(#['shop/', 'shop/Customer.dmodel'], Collections.list(modelsJar.entries).map[name].filter[!startsWith('META-INF')].toList)
+		} finally {
+			modelsJar.close
+		}
 	}
 
 	private def createModelAndXtendClass() {
