@@ -2,6 +2,7 @@ package org.example.domainmodel.generator
 
 import com.google.inject.Inject
 import org.eclipse.emf.ecore.resource.Resource
+import org.eclipse.xtext.generator.AbstractFileSystemAccess
 import org.eclipse.xtext.generator.AbstractGenerator
 import org.eclipse.xtext.generator.IFileSystemAccess2
 import org.eclipse.xtext.generator.IGeneratorContext
@@ -10,9 +11,11 @@ import org.example.domainmodel.domainmodel.Entity
 import org.example.domainmodel.domainmodel.Feature
 
 /**
- * Generates a Java bean for every entity.
+ * Generates a Java bean for every entity. When the build has an outlet named RESOURCES, it also generates a properties
+ * file for every entity that lists its features.
  */
 class DomainmodelGenerator extends AbstractGenerator {
+	static val RESOURCES = "RESOURCES"
 
 	@Inject extension IQualifiedNameProvider
 
@@ -21,8 +24,20 @@ class DomainmodelGenerator extends AbstractGenerator {
 			fsa.generateFile(
 				e.fullyQualifiedName.toString("/") + ".java",
 				e.compile)
+			if (fsa.hasOutlet(RESOURCES)) {
+				fsa.generateFile(e.fullyQualifiedName.toString("/") + ".properties", RESOURCES, e.compileProperties)
+			}
 		}
 	}
+
+	private def hasOutlet(IFileSystemAccess2 fsa, String outlet) {
+		fsa instanceof AbstractFileSystemAccess && (fsa as AbstractFileSystemAccess).outputConfigurations.containsKey(outlet)
+	}
+
+	private def compileProperties(Entity e) '''
+		name=«e.name»
+		features=«e.features.map[name].join(",")»
+	'''
 
 	private def compile(Entity e) '''
 		«IF e.eContainer.fullyQualifiedName !== null»
