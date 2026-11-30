@@ -59,4 +59,18 @@ class BuildingANonStandardXtendProject extends AbstractXtendIntegrationTest {
 		assertTrue(result.output.contains('Constant condition is always true'))
 	}
 
+	@Test
+	def void theOutputsFollowTheBuildDirectory() {
+		createHelloWorld
+		buildFile << '''
+			layout.buildDirectory = file('out')
+		'''
+
+		build('build')
+
+		file('out/xtend/main/HelloWorld.java').shouldExist
+		file('out/classes/java/main/HelloWorld.class').shouldExist
+		file('build').shouldNotExist
+	}
+
 }
