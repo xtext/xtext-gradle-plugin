@@ -46,6 +46,7 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 
 	val index = new GradleResourceDescriptions
 	val modelpathHashes = new ConcurrentHashMap<String, HashCode>
+	val modelpathLocks = new ConcurrentHashMap<String, Object>
 	val sharedInjector = Guice.createInjector
 	val incrementalbuilder = sharedInjector.getInstance(IncrementalBuilder)
 	val debugInfoInstaller = sharedInjector.getInstance(DebugInfoInstaller)
@@ -161,30 +162,39 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 		modelpath
 	}
 
+	/**
+	 * Indexes the entry when the index has another version of it. Tasks that read the same entry at the same time index
+	 * it only once. The first task indexes it, and the others wait for that index.
+	 */
 	private def indexIfChanged(ModelpathEntry entry, GradleBuildRequest gradleRequest) {
 		val containerHandle = containerHandle(entry.location, gradleRequest)
 		if (modelpathHashes.get(containerHandle) == entry.hash) {
 			return
 		}
-		val request = new BuildRequest => [
-			indexOnly = true
-			/*
-			 * TODO incremental indexing
-			 * Only mark files as dirty that have changed in the entry,
-			 * detect the deleted ones and reuse the existing index chunk for unchanged ones.
-			 */
-			dirtyFiles += entry.models
+		synchronized (modelpathLocks.computeIfAbsent(containerHandle)[new Object]) {
+			if (modelpathHashes.get(containerHandle) == entry.hash) {
+				return
+			}
+			val request = new BuildRequest => [
+				indexOnly = true
+				/*
+				 * TODO incremental indexing
+				 * Only mark files as dirty that have changed in the entry,
+				 * detect the deleted ones and reuse the existing index chunk for unchanged ones.
+				 */
+				dirtyFiles += entry.models
 
-			val indexChunk = new ResourceDescriptionsData(emptyList)
-			val fileMappings = new Source2GeneratedMapping
-			state = new IndexState(indexChunk, fileMappings)
-			preparResourceSet(containerHandle, indexChunk, gradleRequest)
-		]
+				val indexChunk = new ResourceDescriptionsData(emptyList)
+				val fileMappings = new Source2GeneratedMapping
+				state = new IndexState(indexChunk, fileMappings)
+				preparResourceSet(containerHandle, indexChunk, gradleRequest)
+			]
 
-		val result = doBuild(request)
-		val resultingIndex = result.indexState
-		index.setContainer(containerHandle, resultingIndex.resourceDescriptions)
-		modelpathHashes.put(containerHandle, entry.hash)
+			val result = doBuild(request)
+			val resultingIndex = result.indexState
+			index.setContainer(containerHandle, resultingIndex.resourceDescriptions)
+			modelpathHashes.put(containerHandle, entry.hash)
+		}
 	}
 
 	/**
