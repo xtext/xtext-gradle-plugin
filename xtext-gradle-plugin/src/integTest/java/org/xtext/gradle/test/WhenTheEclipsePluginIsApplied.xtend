@@ -181,6 +181,20 @@ class WhenTheEclipsePluginIsApplied extends AbstractIntegrationTest {
 	}
 
 	@Test
+	def void aSeverityWinsOverAPreferenceWithTheSameKey() {
+		buildFile.content = buildFile.contentAsString.replace(
+			"preferences('org.eclipse.xtend.some.pref' : true)",
+			"preferences('org.eclipse.xtend.some.some.issue' : 'ignore')"
+		)
+
+		build('xtextEclipseSettings')
+
+		val prefs = new XtextEclipsePreferences(projectDir, 'org.eclipse.xtend.core.Xtend')
+		prefs.load
+		prefs.shouldContain('org.eclipse.xtend.some.some.issue', 'error')
+	}
+
+	@Test
 	def void settingsFromSomeoneElseAreKept() {
 		build('xtextEclipseSettings')
 		val editedInEclipse = new XtextEclipsePreferences(projectDir, 'org.eclipse.xtend.core.Xtend')

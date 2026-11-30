@@ -99,12 +99,7 @@ class XtextBuilderPlugin implements Plugin<Project> {
 		settings.generatedAnnotationActive.convention(generator.generatedAnnotation.active)
 		settings.dateIncludedInGeneratedAnnotation.convention(generator.generatedAnnotation.includeDate)
 		settings.generatedAnnotationComment.convention(generator.generatedAnnotation.comment)
-		settings.preferences.convention(language.preferences.zip(language.validator.severities) [ preferences, severities |
-			val merged = newLinkedHashMap
-			merged.putAll(preferences)
-			severities.forEach[code, severity|merged.put(code, severity.toString)]
-			merged
-		])
+		settings.preferences.convention(EclipsePreferenceMapper.preferencesWithSeverities(language))
 		generator.outlets.all [ outlet |
 			settings.outlets.create(outlet.name) => [
 				cleanAutomatically.convention(outlet.cleanAutomatically)

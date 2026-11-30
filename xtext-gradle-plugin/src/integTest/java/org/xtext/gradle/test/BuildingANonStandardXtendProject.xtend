@@ -138,6 +138,30 @@ class BuildingANonStandardXtendProject extends AbstractXtendIntegrationTest {
 	}
 
 	@Test
+	def void aSeverityWinsOverAPreferenceWithTheSameKey() {
+		createFile('src/main/java/HelloWorld.xtend', '''
+			class HelloWorld {
+				def void helloWorld() {
+					if (true) {
+					}
+				}
+			}
+		''')
+		buildFile << '''
+			xtext.languages.xtend {
+				validator {
+					error 'org.eclipse.xtext.xbase.validation.IssueCodes.constant_condition'
+				}
+				preferences('org.eclipse.xtext.xbase.validation.IssueCodes.constant_condition' : 'ignore')
+			}
+		'''
+
+		val result = buildAndFail('build')
+
+		assertTrue(result.output.contains('Constant condition is always true'))
+	}
+
+	@Test
 	def void theOutputsFollowTheBuildDirectory() {
 		createHelloWorld
 		buildFile << '''

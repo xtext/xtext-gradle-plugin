@@ -72,6 +72,7 @@ abstract class Language implements Named {
 
 	/**
 	 * Adds the given preferences and converts values that are not strings with toString().
+	 * A severity that the validator sets overrides a preference with the same key.
 	 */
 	def preferences(Map<String, ?> preferences) {
 		preferences.forEach[key, value|this.preferences.put(key, String.valueOf(value))]

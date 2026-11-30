@@ -4,6 +4,7 @@ import com.google.common.base.CharMatcher
 import java.io.File
 import java.util.Map
 import org.eclipse.xtend.lib.annotations.FinalFieldsConstructor
+import org.gradle.api.provider.Provider
 import org.xtext.gradle.Language
 import org.xtext.gradle.Outlet
 import org.xtext.gradle.SourceInstaller
@@ -36,9 +37,21 @@ class EclipsePreferenceMapper {
 		language.generator.outlets.forEach [ outlet |
 			prefs += getOutletPreferences(language, outlet)
 		]
-		language.validator.severities.get.forEach[code, severity|prefs.put(code, severity.toString)]
-		prefs.putAll(language.preferences.get)
+		prefs.putAll(preferencesWithSeverities(language).get)
 		prefs
+	}
+
+	/**
+	 * The preferences of a language together with the severities of its validator. A severity overrides a preference
+	 * with the same key.
+	 */
+	static def Provider<Map<String, String>> preferencesWithSeverities(Language language) {
+		language.preferences.zip(language.validator.severities) [ preferences, severities |
+			val merged = <String, String>newLinkedHashMap
+			merged.putAll(preferences)
+			severities.forEach[code, severity|merged.put(code, severity.toString)]
+			merged
+		]
 	}
 
 	private def getGeneratorPreferences(Language language) {
