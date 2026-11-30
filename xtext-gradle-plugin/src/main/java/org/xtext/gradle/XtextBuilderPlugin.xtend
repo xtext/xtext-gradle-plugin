@@ -322,7 +322,6 @@ class XtextBuilderPlugin implements Plugin<Project> {
 					]
 					javaCompile.configure [
 						source(generatedJava)
-						dependsOn(generatorTask)
 						installDebugInfo(xtextSourceSet, generatorTask)
 					]
 					generatorTask.configure [
