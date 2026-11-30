@@ -20,7 +20,6 @@ public class GradleBuildRequest {
 	private File temporaryDir;
 	private final Set<File> allFiles = Sets.newHashSet();
 	private final Set<File> dirtyFiles = Sets.newHashSet();
-	private final Set<File> deletedFiles = Sets.newHashSet();
 	private final Set<File> allClasspathEntries = Sets.newHashSet();
 	private final List<File> allModelpathEntries = new ArrayList<>();
 	private final Set<String> modelpathFileExtensions = Sets.newHashSet();
@@ -87,10 +86,6 @@ public class GradleBuildRequest {
 
 	public Set<File> getDirtyFiles() {
 		return dirtyFiles;
-	}
-
-	public Set<File> getDeletedFiles() {
-		return deletedFiles;
 	}
 
 	public Set<File> getSourceFolders() {

@@ -77,9 +77,8 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 					state = new IndexState
 				} else {
 					dirtyFiles = gradleRequest.dirtyFiles.map[URI.createFileURI(absolutePath)].toList
-					deletedFiles = gradleRequest.deletedFiles.map[URI.createFileURI(absolutePath)].toList
 					state = stateOfGeneratedCode
-					addMovedFiles(gradleRequest)
+					compareIndexWithSources(gradleRequest)
 				}
 
 				afterValidate = validator
@@ -125,18 +124,17 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 	}
 
 	/**
-	 * Gradle compares the sources by their paths within their source folders. It does not report a file that moved to
-	 * another source folder, so the index is compared with the files on disk.
+	 * Compares the index with the sources on disk. A source that is in the index and not on disk was deleted. A source
+	 * that is on disk and not in the index is new. Gradle reports neither for a file that moved to another source
+	 * folder. It compares the sources by their paths within their folders.
 	 */
-	private def void addMovedFiles(BuildRequest request, GradleBuildRequest gradleRequest) {
+	private def void compareIndexWithSources(BuildRequest request, GradleBuildRequest gradleRequest) {
 		val registry = IResourceServiceProvider.Registry.INSTANCE
 		val files = gradleRequest.allFiles.map[URI.createFileURI(absolutePath)].toSet
 		val indexed = request.state.resourceDescriptions.allResourceDescriptions.map[URI].toSet
-		val deleted = new LinkedHashSet(request.deletedFiles)
-		deleted += indexed.filter[!files.contains(it)]
+		request.deletedFiles = indexed.filter[!files.contains(it)].toList
 		val dirty = new LinkedHashSet(request.dirtyFiles)
 		dirty += files.filter[!indexed.contains(it) && registry.getResourceServiceProvider(it)?.canHandle(it) == true]
-		request.deletedFiles = deleted.toList
 		request.dirtyFiles = dirty.toList
 	}
 

@@ -255,13 +255,7 @@ abstract class XtextGenerate extends DefaultTask {
 
 	private def addIncrementalInputs(GradleBuildRequest request, InputChanges inputs) {
 		request.incremental = options.incremental.get && inputs.incremental
-		inputs.getFileChanges(sources).forEach [
-			if (changeType == ChangeType.REMOVED) {
-				request.deletedFiles += file
-			} else {
-				request.dirtyFiles += file
-			}
-		]
+		inputs.getFileChanges(sources).filter[changeType != ChangeType.REMOVED].forEach[request.dirtyFiles += file]
 	}
 
 	private static class IsArchive implements Spec<File> {
