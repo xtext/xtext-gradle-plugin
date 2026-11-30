@@ -103,6 +103,45 @@ class WhenModelsArePublished extends AbstractIntegrationTest {
 	}
 
 	@Test
+	def void theModelsThatAPublishedLibraryReadsAreHandedOn() {
+		val base = createSubProject("base")
+		base.buildFile = '''
+			apply plugin: 'java-library'
+			apply plugin: 'org.xtext.builder'
+			apply plugin: 'maven-publish'
+
+			group = 'org.example'
+			version = '1.0'
+
+			«testLanguages»
+
+			«publish('java')»
+		'''
+		base.createFile('src/main/java/Customer.dmodel', '''
+			package shop {
+				entity Customer {
+				}
+			}
+		''')
+		library.buildFile << '''
+			dependencies {
+				xtextModels project('«base.path»')
+			}
+		'''
+		consumer.createFile('src/main/resources/CustomerStatus.statemachine', '''
+			statemachine shop.CustomerStatus for shop.Customer
+
+			state new
+			end
+		''')
+		build(base.path + ':publish', library.path + ':publish')
+
+		build(consumer.path + ':generateXtext')
+
+		consumer.file('build/statemachine/main/shop/CustomerStatus.java').shouldExist
+	}
+
+	@Test
 	def void aProjectThatIsNoJavaLibraryCanPublishItsModels() {
 		library.buildFile = '''
 			apply plugin: 'org.xtext.builder'
