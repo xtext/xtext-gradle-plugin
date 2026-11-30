@@ -15,6 +15,7 @@ Features
 
 - Incrementally generates code based on changed files
 - Allows multiple languages to cross-reference each other
+- Lets DSL files refer to the DSL files of other source sets and projects
 - Enhances Java classes with debug information when using Xbase languages
 - Sets up your languages in Eclipse when you import your projects with Buildship
 - Works with the configuration cache and with isolated projects
@@ -144,6 +145,77 @@ xtext {
 
 </div>
 
+Referring to Other Projects
+---------------------------
+
+### Java Projects
+
+If you apply the Java plugin, the DSL files of a source set can refer to the DSL files of the projects that it depends on. The tests can also refer to the DSL files of the main source set. When you publish a Java library, its DSL files go along with it.
+
+To refer to the DSL files of an external library, add it to the `xtextModels` configuration. A source set other than main has its own, for example `testXtextModels`.
+
+<div class="dsl-tabs" markdown="1">
+
+```kotlin
+dependencies {
+  xtextModels("org.example:legendary-heroes:1.0")
+}
+```
+
+```groovy
+dependencies {
+  xtextModels 'org.example:legendary-heroes:1.0'
+}
+```
+
+</div>
+
+### Non-Java Projects
+
+If a project or the project it refers to does not use the Java plugin, add that project to `xtextModels` as well:
+
+<div class="dsl-tabs" markdown="1">
+
+```kotlin
+dependencies {
+  xtextModels(project(":heroes"))
+}
+```
+
+```groovy
+dependencies {
+  xtextModels project(':heroes')
+}
+```
+
+</div>
+
+To publish the DSL files of a non-Java project, publish the `xtext` component. If you publish something else from the same project, give this component coordinates of its own.
+
+<div class="dsl-tabs" markdown="1">
+
+```kotlin
+publishing {
+  publications {
+    create<MavenPublication>("heroes") {
+      from(components["xtext"])
+    }
+  }
+}
+```
+
+```groovy
+publishing {
+  publications {
+    heroes(MavenPublication) {
+      from components.xtext
+    }
+  }
+}
+```
+
+</div>
+
 Eclipse Integration
 -------------------
 
@@ -156,6 +228,8 @@ Tasks and Configurations
 - `xtextEclipseSettings`: writes the Eclipse settings of the languages for Buildship
 - `xtextLanguages`: the languages that the project uses
 - `xtextTooling`, `<sourceSet>XtextTooling`: Xtext and the languages, for a source set
+- `xtextModels`, `<sourceSet>XtextModels`: the projects and libraries whose DSL files a source set refers to
+- `xtextModelsJar`: the jar with the DSL files of the project, which other projects and builds read
 
 Configuration Options Overview
 ------------------------------
@@ -199,6 +273,9 @@ xtext {
       qualifiedName = "org.example.herolang.HeroLanguage"
       //the file extensions of your language, the name of the language by default
       fileExtensions = setOf("hero", "villain")
+      //whether the language reads the DSL files of other source sets and projects, enabled by default
+      //disable it for a language like Xtend, whose elements are referred to as Java classes
+      usesModelpath = true
       generator {
         //whether to generate @SuppressWarnings("all"), enabled by default
         suppressWarningsAnnotation = false
@@ -306,6 +383,9 @@ xtext {
       qualifiedName = 'org.example.herolang.HeroLanguage'
       //the file extensions of your language, the name of the language by default
       fileExtensions = ['hero', 'villain']
+      //whether the language reads the DSL files of other source sets and projects, enabled by default
+      //disable it for a language like Xtend, whose elements are referred to as Java classes
+      usesModelpath = true
       generator {
         //whether to generate @SuppressWarnings("all"), enabled by default
         suppressWarningsAnnotation = false
