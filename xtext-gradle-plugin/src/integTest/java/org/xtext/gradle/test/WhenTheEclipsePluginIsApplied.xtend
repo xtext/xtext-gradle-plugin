@@ -226,6 +226,39 @@ class WhenTheEclipsePluginIsApplied extends AbstractIntegrationTest {
 	}
 
 	@Test
+	def void eachLanguageHasItsOwnSettings() {
+		buildFile.content = '''
+			plugins {
+				id 'java'
+				id 'eclipse'
+				id 'org.xtext.builder'
+			}
+
+			«testLanguages»
+
+			xtext.languages.dmodel.generator.outlets {
+				RESOURCES {
+					producesResources = true
+				}
+			}
+			xtext.sourceSets.main.output.dir(xtext.languages.statemachine.generator.outlet).set(layout.projectDirectory.dir('src-gen/statemachine'))
+		'''
+
+		build('xtextEclipseSettings')
+
+		val domainmodel = new XtextEclipsePreferences(projectDir, 'org.example.domainmodel.Domainmodel')
+		domainmodel.load
+		domainmodel.shouldContain('outlet.DEFAULT_OUTPUT.sourceFolder.src/main/java.directory', 'build/dmodel/main')
+		domainmodel.shouldContain('outlet.RESOURCES.sourceFolder.src/main/java.directory', 'build/dmodelResources/main')
+		domainmodel.shouldContain('outlet.RESOURCES.sourceFolder.src/test/java.directory', 'build/dmodelResources/test')
+		val statemachine = new XtextEclipsePreferences(projectDir, 'org.example.statemachine.Statemachine')
+		statemachine.load
+		statemachine.shouldContain('outlet.DEFAULT_OUTPUT.sourceFolder.src/main/java.directory', 'src-gen/statemachine')
+		statemachine.shouldContain('outlet.DEFAULT_OUTPUT.sourceFolder.src/test/java.directory', 'build/statemachine/test')
+		assertNull(statemachine.get('outlet.RESOURCES.sourceFolder.src/main/java.directory', null))
+	}
+
+	@Test
 	def void settingsAreGeneratedWithoutTheJavaPlugin() {
 		buildFile.content = '''
 			plugins {
