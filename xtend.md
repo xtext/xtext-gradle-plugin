@@ -53,7 +53,7 @@ Features
 - Enhances Java classes with Xtend debug information
 - Integrates seamlessly with the [Xtext Builder](xtext-builder.html) plugin and other Xtext languages
 - Sets up the Xtend compiler in Eclipse when you import your project with Buildship
-- Works with the configuration cache and with isolated projects
+- Works with the build cache, the configuration cache and isolated projects
 - Supports Gradle 8.5 and above (tested up to 9.9.3)
 - Supports Xtend 2.40 and above (tested up to 2.45.0)
 - Requires Java 21 or newer
