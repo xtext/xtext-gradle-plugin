@@ -105,6 +105,31 @@ sourceSets {
 
 </div>
 
+Active Annotations
+------------------
+
+Xtend runs active annotations from the annotation processor path, like the Java compiler does with annotation processors. Add the library that contains them to the `annotationProcessor` configuration. Your code refers to the annotations, so the compile classpath needs the library, too.
+
+<div class="dsl-tabs" markdown="1">
+
+```kotlin
+dependencies {
+  implementation(project(":annotations"))
+  annotationProcessor(project(":annotations"))
+}
+```
+
+```groovy
+dependencies {
+  implementation project(':annotations')
+  annotationProcessor project(':annotations')
+}
+```
+
+</div>
+
+Xtend's own active annotations, like `@Accessors` and `@Data`, come with the Xtend compiler. They need nothing on the annotation processor path.
+
 Options
 --------
 
