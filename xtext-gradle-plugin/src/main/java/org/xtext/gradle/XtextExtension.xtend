@@ -155,6 +155,15 @@ abstract class ValidatorConfig {
 abstract class Outlet implements Named {
 	public static val DEFAULT_OUTLET = "DEFAULT_OUTPUT"
 
+	/**
+	 * Whether the outlet generates Java code. The Java compiler of the source set then compiles it.
+	 */
 	abstract def Property<Boolean>  getProducesJava()
+
+	/**
+	 * Whether the outlet generates resources. Gradle then processes them with the resources of the source set.
+	 */
+	abstract def Property<Boolean>  getProducesResources()
+
 	abstract def Property<Boolean>  getCleanAutomatically()
 }

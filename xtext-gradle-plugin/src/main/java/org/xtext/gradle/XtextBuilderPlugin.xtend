@@ -19,6 +19,7 @@ import org.gradle.api.provider.Provider
 import org.gradle.api.specs.Spec
 import org.gradle.api.tasks.TaskProvider
 import org.gradle.api.tasks.compile.JavaCompile
+import org.gradle.language.jvm.tasks.ProcessResources
 import org.gradle.plugins.ide.eclipse.model.EclipseModel
 import org.xtext.gradle.tasks.LanguageSettings
 import org.xtext.gradle.tasks.XtextEclipseSettings
@@ -173,6 +174,7 @@ class XtextBuilderPlugin implements Plugin<Project> {
 			language.debugger.hideSyntheticVariables.convention(true)
 			language.generator.outlets.all [ outlet |
 				outlet.producesJava.convention(false)
+				outlet.producesResources.convention(false)
 				outlet.cleanAutomatically.convention(true)
 				xtext.sourceSets.all [ sourceSet |
 					sourceSet.output.dir(outlet).convention(
@@ -218,6 +220,14 @@ class XtextBuilderPlugin implements Plugin<Project> {
 					] as Callable<List<DirectoryProperty>>).builtBy(generatorTask))
 					javaSourceSet.allJava.source(generatedJava)
 					javaSourceSet.allSource.source(generatedJava)
+					val generatedResources = project.files([
+						val resourceProducingOutlets = xtext.languages.map[generator.outlets].flatten.filter[producesResources.get]
+						resourceProducingOutlets.map[xtextSourceSet.output.dir(it)].toList
+					] as Callable<List<DirectoryProperty>>).builtBy(generatorTask)
+					javaSourceSet.allSource.srcDir(generatedResources)
+					project.tasks.named(javaSourceSet.processResourcesTaskName, ProcessResources).configure [
+						from(generatedResources)
+					]
 					javaCompile.configure [
 						source(generatedJava)
 						dependsOn(generatorTask)

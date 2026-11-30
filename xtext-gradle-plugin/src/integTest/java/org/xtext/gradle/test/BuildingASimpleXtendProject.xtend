@@ -307,6 +307,21 @@ class BuildingASimpleXtendProject extends AbstractXtendIntegrationTest {
 	}
 
 	@Test
+	def void theFilesOfAnOutletThatProducesResourcesAreResources() {
+		createHelloWorld
+		buildFile << '''
+			xtend.generator.outlet.producesJava = false
+			xtend.generator.outlet.producesResources = true
+		'''
+
+		build('processResources')
+		val secondResult = build('processResources')
+
+		file('build/resources/main/HelloWorld.java').shouldExist
+		secondResult.xtextTask.shouldBeUpToDate
+	}
+
+	@Test
 	def void aTaskThatReadsTheGeneratedSourcesOfAnOutletRunsTheGeneratorFirst() {
 		createHelloWorld
 		buildFile << '''
