@@ -58,6 +58,40 @@ class BuildingASimpleXtendProject extends AbstractXtendIntegrationTest {
 	}
 	
 	@Test
+	def void aChangeReachesTheSourcesThatInferTypesFromTheSourcesItAffects() {
+		val base = createFile('src/main/java/Base.xtend', '''
+			class Base {
+				def String foo() { "" }
+			}
+		''')
+		createFile('src/main/java/Caller.xtend', '''
+			class Caller {
+				def bar() { new Base().foo }
+			}
+		''')
+		createFile('src/main/java/CallerOfCaller.xtend', '''
+			class CallerOfCaller {
+				def baz() { new Caller().bar }
+			}
+		''')
+		createFile('src/main/java/Unrelated.xtend', '''
+			class Unrelated {}
+		''')
+		build("build")
+		val snapshot = snapshot(projectDir)
+
+		base.content = '''
+			class Base {
+				def int foo() { 0 }
+			}
+		'''
+		build("build")
+
+		snapshot.assertChangedClasses("Base", "Caller", "CallerOfCaller")
+		assertTrue(file('build/xtend/main/CallerOfCaller.java').contentAsString.contains("public int baz()"))
+	}
+
+	@Test
 	def generatorHandlesDeletionOfClasspathFolders() {
 		createFile('src/main/java/UpStream.xtend', '''
 			class UpStream {}

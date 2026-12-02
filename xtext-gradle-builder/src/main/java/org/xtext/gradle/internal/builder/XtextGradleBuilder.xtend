@@ -5,6 +5,7 @@ import com.google.inject.Guice
 import java.io.Closeable
 import java.io.File
 import java.io.IOException
+import java.util.HashSet
 import java.util.LinkedHashSet
 import java.util.List
 import java.util.Set
@@ -14,6 +15,7 @@ import org.eclipse.xtext.ISetup
 import org.eclipse.xtext.build.BuildRequest
 import org.eclipse.xtext.build.IncrementalBuilder
 import org.eclipse.xtext.build.IndexState
+import org.eclipse.xtext.build.Indexer
 import org.eclipse.xtext.build.Source2GeneratedMapping
 import org.eclipse.xtext.generator.OutputConfiguration
 import org.eclipse.xtext.generator.OutputConfigurationAdapter
@@ -47,7 +49,7 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 	val index = new GradleResourceDescriptions
 	val modelpathHashes = new ConcurrentHashMap<String, HashCode>
 	val modelpathLocks = new ConcurrentHashMap<String, Object>
-	val sharedInjector = Guice.createInjector
+	val sharedInjector = Guice.createInjector([bind(Indexer).to(GradleIndexer)])
 	val incrementalbuilder = sharedInjector.getInstance(IncrementalBuilder)
 	val debugInfoInstaller = sharedInjector.getInstance(DebugInfoInstaller)
 	val runsActiveAnnotations = class.classLoader.getResource("org/eclipse/xtend/core/macro/ProcessorInstanceForJvmTypeProvider.class") !== null
@@ -72,7 +74,6 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 
 		try {
 			val request = new BuildRequest => [
-				baseDir = createFolderURI(gradleRequest.projectDir)
 				if (stateOfGeneratedCode === null) {
 					dirtyFiles = gradleRequest.allFiles.map[URI.createFileURI(absolutePath)].toList
 					state = new IndexState
@@ -81,17 +82,13 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 					state = stateOfGeneratedCode
 					compareIndexWithSources(gradleRequest)
 				}
-
-				afterValidate = validator
-
-				preparResourceSet(SOURCES, state.resourceDescriptions, gradleRequest)
-				resourceSet.URIConverter.URIHandlers.add(0, transaction.URIHandler)
+				prepare(gradleRequest, validator, transaction)
 			]
 
 			if (stateOfGeneratedCode === null) {
 				transaction.clean(outlets.filter[cleanAutomatically].map[target].toList)
 			}
-			val result = doBuild(request)
+			val result = buildAffectedSources(doBuild(request), gradleRequest, validator, transaction)
 
 			if(!validator.isErrorFree) {
 				throw new GradleException(validator.failureMessage)
@@ -103,6 +100,41 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 			throw failure
 		}
 		transaction.commit
+	}
+
+	private def prepare(BuildRequest it, GradleBuildRequest gradleRequest, GradleValidationCallback validator,
+		GeneratedFilesTransaction transaction) {
+		baseDir = createFolderURI(gradleRequest.projectDir)
+		afterValidate = validator
+		preparResourceSet(SOURCES, state.resourceDescriptions, gradleRequest)
+		resourceSet.URIConverter.URIHandlers.add(0, transaction.URIHandler)
+	}
+
+	/**
+	 * Passes the changes of the built sources to another round, until they affect no more sources. Xtext only builds
+	 * the sources that the changes of a request affect. A change can also reach a source through another one. When the
+	 * return type of a method changes, so does the type that another source infers from a call to it. That change then
+	 * also affects the sources that call that other source.
+	 */
+	private def IncrementalBuilder.Result buildAffectedSources(IncrementalBuilder.Result first,
+		GradleBuildRequest gradleRequest, GradleValidationCallback validator, GeneratedFilesTransaction transaction) {
+		val built = new HashSet<URI>
+		var result = first
+		while (true) {
+			val builtNow = result.affectedResources.filter[getNew !== null].toList
+			built += builtNow.map[uri]
+			val changes = builtNow.filter[haveEObjectDescriptionsChanged].toList
+			if (changes.empty) {
+				return result
+			}
+			val indexState = result.indexState
+			val followUp = new FollowUpRequest(built) => [
+				state = indexState
+				externalDeltas = changes
+				prepare(gradleRequest, validator, transaction)
+			]
+			result = doBuild(followUp)
+		}
 	}
 
 	/**
