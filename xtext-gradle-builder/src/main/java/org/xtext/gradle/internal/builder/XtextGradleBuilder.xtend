@@ -80,7 +80,8 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 			stateOfGeneratedCode?.classpath
 		}
 		val outlets = gradleRequest.generatorConfigsByLanguage.values.map[outputConfigs].flatten.toList
-		val transaction = new GeneratedFilesTransaction(new File(gradleRequest.temporaryDir, "stash"), outlets.map[target])
+		val transaction = new GeneratedFilesTransaction(new File(gradleRequest.temporaryDir, "stash"), outlets.map[target],
+			outlets.filter[!cleanAutomatically].map[target].toList)
 
 		try {
 			val request = new BuildRequest => [

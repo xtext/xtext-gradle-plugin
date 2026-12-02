@@ -194,7 +194,7 @@ class BuildingAPlainLanguageProject extends AbstractIntegrationTest {
 	}
 
 	@Test
-	def void generateOnceFilesAreNotOverwrittenWhenTheirSourceChanges() {
+	def void generateOnceFilesKeepTheirEditsWhenTheirSourceChanges() {
 		buildFile << '''xtext.languages.dmodel.generator.outlet.cleanAutomatically = false'''
 		val sourceFile = file('src/main/models/com/example/HelloWorld.dmodel')
 		sourceFile.content = '''
@@ -203,11 +203,13 @@ class BuildingAPlainLanguageProject extends AbstractIntegrationTest {
 			}
 		'''
 		build('generateXtext')
-		val snapshot = snapshot(projectDir)
+		val generated = file('build/dmodel/main/com/example/HelloWorld.java')
+		generated.content = generated.contentAsString + "// edited"
 
 		sourceFile << "//change"
 		build('generateXtext')
-		snapshot.assertChangedClasses()
+
+		assertTrue(generated.contentAsString.endsWith("// edited"))
 	}
 
 	@Test

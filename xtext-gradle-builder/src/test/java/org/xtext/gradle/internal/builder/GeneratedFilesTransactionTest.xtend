@@ -23,7 +23,7 @@ class GeneratedFilesTransactionTest {
 	def void setup() {
 		outlet = temp.newFolder("outlet")
 		stash = new File(temp.root, "stash")
-		transaction = new GeneratedFilesTransaction(stash, #[outlet])
+		transaction = new GeneratedFilesTransaction(stash, #[outlet], #[])
 	}
 
 	@Test
@@ -118,9 +118,22 @@ class GeneratedFilesTransactionTest {
 		new File(stash, "0").parentFile.mkdirs
 		Files.writeString(new File(stash, "0").toPath, "left over")
 
-		new GeneratedFilesTransaction(stash, #[outlet])
+		new GeneratedFilesTransaction(stash, #[outlet], #[])
 
 		assertFalse(stash.exists)
+	}
+
+	@Test
+	def void aFileOfAnOutletThatGeneratesFilesOnlyOnceIsNotDeleted() {
+		val generatedOnce = temp.newFolder("generatedOnce")
+		val transaction = new GeneratedFilesTransaction(stash, #[outlet, generatedOnce], #[generatedOnce])
+		val file = new File(generatedOnce, "A.java")
+		Files.writeString(file.toPath, "edited")
+
+		transaction.URIHandler.delete(uri(file), emptyMap)
+		transaction.commit
+
+		assertEquals("edited", read(file))
 	}
 
 	@Test

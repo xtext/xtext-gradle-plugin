@@ -24,16 +24,27 @@ import org.eclipse.emf.ecore.resource.impl.FileURIHandlerImpl;
  * build overwrites or deletes it, and records the files that the build creates. After a failure, the generated files
  * are those of the last successful build again. They match the index. Gradle finds no change to the outputs of the
  * task. So the next build continues incrementally from the last successful one.
+ * <p>
+ * It never deletes the files of an outlet that generates files only once, because people edit them. Xtext skips writing
+ * such a file when it exists, and then deletes it as a file that is no longer generated.
  */
 class GeneratedFilesTransaction {
 	private final Path stash;
 	private final List<Path> outlets;
+	private final List<Path> outletsGeneratedOnce;
 	private final Map<Path, Path> stashed = new LinkedHashMap<>();
 	private final Set<Path> created = new LinkedHashSet<>();
 
-	GeneratedFilesTransaction(File stash, Collection<File> outlets) throws IOException {
+	/**
+	 * @param outlets the folders of all outlets
+	 * @param outletsGeneratedOnce the folders of the outlets that generate files only once
+	 */
+	GeneratedFilesTransaction(File stash, Collection<File> outlets, Collection<File> outletsGeneratedOnce)
+			throws IOException {
 		this.stash = stash.toPath().toAbsolutePath().normalize();
 		this.outlets = outlets.stream().map(outlet -> outlet.toPath().toAbsolutePath().normalize()).toList();
+		this.outletsGeneratedOnce = outletsGeneratedOnce.stream()
+				.map(outlet -> outlet.toPath().toAbsolutePath().normalize()).toList();
 		deleteRecursively(this.stash);
 	}
 
@@ -55,7 +66,10 @@ class GeneratedFilesTransaction {
 
 			@Override
 			public void delete(URI uri, Map<?, ?> options) throws IOException {
-				beforeChange(toPath(uri));
+				Path file = toPath(uri);
+				if (!outletsGeneratedOnce.contains(findOutlet(file))) {
+					beforeChange(file);
+				}
 			}
 		};
 	}
