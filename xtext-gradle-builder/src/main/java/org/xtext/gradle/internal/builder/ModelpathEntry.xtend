@@ -6,6 +6,7 @@ import com.google.common.hash.Hashing
 import com.google.common.io.Files
 import java.io.File
 import java.nio.charset.StandardCharsets
+import java.util.HashMap
 import java.util.LinkedHashMap
 import java.util.List
 import java.util.Map
@@ -23,6 +24,7 @@ class ModelpathEntry {
 	val File location
 	val URI baseURI
 	val List<URI> models
+	val Map<URI, HashCode> modelHashes
 	val HashCode hash
 
 	new(File location, Predicate<URI> isModel) {
@@ -33,7 +35,8 @@ class ModelpathEntry {
 			URI.createFileURI(location.absolutePath + File.separator)
 		}
 		models = new PathTraverser().findAllResourceUris(location.path, isModel).sortBy[toString]
-		hash = computeHash
+		modelHashes = hashModels
+		hash = hashEntry
 	}
 
 	/**
@@ -66,29 +69,50 @@ class ModelpathEntry {
 		URI.createURI(baseURI.toString + path)
 	}
 
-	private def computeHash() {
-		val hasher = Hashing.sha256.newHasher
-		readModels [ path, content |
-			hasher.putString(path, StandardCharsets.UTF_8)
-			hasher.putInt(content.length)
-			hasher.putBytes(content)
+	/**
+	 * The models of this version of the entry that the given version did not have, or had with other contents.
+	 */
+	def List<URI> modelsChangedSince(ModelpathEntry before) {
+		models.filter[modelHashes.get(it) != before.modelHashes.get(it)].toList
+	}
+
+	/**
+	 * The models that the given version of the entry had and this version does not have.
+	 */
+	def List<URI> modelsRemovedSince(ModelpathEntry before) {
+		before.models.filter[!modelHashes.containsKey(it)].toList
+	}
+
+	private def hashModels() {
+		val hashes = new HashMap<URI, HashCode>
+		readModels [ model, content |
+			hashes.put(model, Hashing.sha256.hashBytes(content))
 		]
+		hashes
+	}
+
+	private def hashEntry() {
+		val hasher = Hashing.sha256.newHasher
+		for (model : models) {
+			hasher.putString(model.relativePath, StandardCharsets.UTF_8)
+			hasher.putBytes(modelHashes.get(model).asBytes)
+		}
 		hasher.hash
 	}
 
-	private def void readModels((String, byte[])=>void reader) {
+	private def void readModels((URI, byte[])=>void reader) {
 		if (location.isFile) {
 			val archive = new ZipFile(location)
 			try {
-				for (path : models.map[relativePath]) {
-					reader.apply(path, archive.getInputStream(archive.getEntry(path)).readAllBytes)
+				for (model : models) {
+					reader.apply(model, archive.getInputStream(archive.getEntry(model.relativePath)).readAllBytes)
 				}
 			} finally {
 				archive.close
 			}
 		} else {
 			for (model : models) {
-				reader.apply(model.relativePath, Files.toByteArray(new File(model.toFileString)))
+				reader.apply(model, Files.toByteArray(new File(model.toFileString)))
 			}
 		}
 	}

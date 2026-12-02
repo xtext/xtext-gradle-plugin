@@ -66,6 +66,34 @@ class ModelpathEntryTest {
 	}
 
 	@Test
+	def void theChangedModelsAreTheOnesWithOtherContentsOrNewPaths() {
+		val folder = folder("models", #{"pkg/A.mydsl" -> "a", "pkg/B.mydsl" -> "b"})
+		val archive = archive("models.jar", #{"pkg/A.mydsl" -> "a", "pkg/B.mydsl" -> "b"})
+		val folderBefore = entry(folder)
+		val archiveBefore = entry(archive)
+
+		folder("models", #{"pkg/B.mydsl" -> "changed", "pkg/C.mydsl" -> "c"})
+		archive("models.jar", #{"pkg/A.mydsl" -> "a", "pkg/B.mydsl" -> "changed", "pkg/C.mydsl" -> "c"})
+
+		assertEquals(#["pkg/B.mydsl", "pkg/C.mydsl"], entry(folder).modelsChangedSince(folderBefore).map[folderBefore.relativePath(it)])
+		assertEquals(#["pkg/B.mydsl", "pkg/C.mydsl"], entry(archive).modelsChangedSince(archiveBefore).map[archiveBefore.relativePath(it)])
+	}
+
+	@Test
+	def void theRemovedModelsAreTheOnesThatAreGone() {
+		val folder = folder("models", #{"pkg/A.mydsl" -> "a", "pkg/B.mydsl" -> "b"})
+		val archive = archive("models.jar", #{"pkg/A.mydsl" -> "a", "pkg/B.mydsl" -> "b"})
+		val folderBefore = entry(folder)
+		val archiveBefore = entry(archive)
+
+		new File(folder, "pkg/A.mydsl").delete
+		archive("models.jar", #{"pkg/B.mydsl" -> "changed"})
+
+		assertEquals(#[folderBefore.modelAt("pkg/A.mydsl")], entry(folder).modelsRemovedSince(folderBefore))
+		assertEquals(#[archiveBefore.modelAt("pkg/A.mydsl")], entry(archive).modelsRemovedSince(archiveBefore))
+	}
+
+	@Test
 	def void aLocationThatDoesNotExistHasNoModels() {
 		assertEquals(#[], entry(new File(temp.root, "missing")).models)
 		assertEquals(#[], entry(new File(temp.root, "missing.jar")).models)

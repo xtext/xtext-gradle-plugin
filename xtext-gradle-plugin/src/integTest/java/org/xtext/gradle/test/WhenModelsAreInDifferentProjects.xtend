@@ -375,6 +375,17 @@ class WhenModelsAreInDifferentProjects extends AbstractIntegrationTest {
 		snapshot.assertChangedClasses('Report', 'OrderStatus')
 	}
 
+	@Test
+	def void onlyTheUpStreamModelsThatChangedAreIndexedAgain() {
+		createUnrelatedModels
+		build('generateXtext')
+
+		order << '\n'
+		val result = build('generateXtext', '--info')
+
+		assertTrue(result.output, result.output.contains("Indexed 1 of 2 models of"))
+	}
+
 	private def void createUnrelatedModels() {
 		upStreamProject.createFile('src/main/resources/Unrelated.dmodel', entity('Unrelated'))
 		downStreamProject.createFile('src/main/resources/UnrelatedStatus.statemachine', statemachine('UnrelatedStatus', 'Unrelated'))
@@ -434,6 +445,17 @@ class WhenModelsAreInDifferentProjects extends AbstractIntegrationTest {
 			xtextModels project('«second.path»')
 		}
 	'''
+
+	@Test
+	def void anUpStreamModelCanBeReferredToAfterItWasAdded() {
+		build('classes')
+
+		upStreamProject.createFile('src/main/resources/Customer.dmodel', entity('Customer'))
+		downStreamProject.createFile('src/main/resources/CustomerStatus.statemachine', statemachine('CustomerStatus', 'Customer'))
+		build('classes')
+
+		downStreamProject.file('build/classes/java/main/shop/CustomerStatus.class').shouldExist
+	}
 
 	@Test
 	def void anUpStreamModelCannotBeReferredToAfterItWasRemoved() {

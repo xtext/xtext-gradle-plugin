@@ -1,6 +1,5 @@
 package org.xtext.gradle.internal.builder
 
-import com.google.common.hash.HashCode
 import com.google.inject.Guice
 import java.io.Closeable
 import java.io.File
@@ -48,7 +47,7 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 	static val SOURCES = "sources"
 
 	val index = new GradleResourceDescriptions
-	val modelpathHashes = new ConcurrentHashMap<String, HashCode>
+	val indexedModelpathEntries = new ConcurrentHashMap<String, ModelpathEntry>
 	val modelpathLocks = new ConcurrentHashMap<String, Object>
 	val sharedInjector = Guice.createInjector([bind(Indexer).to(GradleIndexer)])
 	val incrementalbuilder = sharedInjector.getInstance(IncrementalBuilder)
@@ -225,37 +224,38 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 	}
 
 	/**
-	 * Indexes the entry when the index has another version of it. Tasks that read the same entry at the same time index
-	 * it only once. The first task indexes it, and the others wait for that index.
+	 * Indexes the entry when the index has another version of it. It only reads the models again that changed since
+	 * that version, along with the models that the change affects. Tasks that read the same entry at the same time
+	 * index it only once. The first task indexes it, and the others wait for that index.
 	 */
 	private def indexIfChanged(ModelpathEntry entry, GradleBuildRequest gradleRequest) {
 		val containerHandle = containerHandle(entry.location, gradleRequest)
-		if (modelpathHashes.get(containerHandle) == entry.hash) {
+		if (indexedModelpathEntries.get(containerHandle)?.hash == entry.hash) {
 			return
 		}
 		synchronized (modelpathLocks.computeIfAbsent(containerHandle)[new Object]) {
-			if (modelpathHashes.get(containerHandle) == entry.hash) {
+			val indexed = indexedModelpathEntries.get(containerHandle)
+			if (indexed?.hash == entry.hash) {
 				return
 			}
 			val request = new BuildRequest => [
 				indexOnly = true
-				/*
-				 * TODO incremental indexing
-				 * Only mark files as dirty that have changed in the entry,
-				 * detect the deleted ones and reuse the existing index chunk for unchanged ones.
-				 */
-				dirtyFiles += entry.models
-
-				val indexChunk = new ResourceDescriptionsData(emptyList)
-				val fileMappings = new Source2GeneratedMapping
-				state = new IndexState(indexChunk, fileMappings)
+				val indexChunk = if (indexed === null) {
+					dirtyFiles += entry.models
+					new ResourceDescriptionsData(emptyList)
+				} else {
+					dirtyFiles += entry.modelsChangedSince(indexed)
+					deletedFiles += entry.modelsRemovedSince(indexed)
+					index.getContainer(containerHandle).copy
+				}
+				state = new IndexState(indexChunk, new Source2GeneratedMapping)
 				preparResourceSet(containerHandle, indexChunk, gradleRequest)
 			]
 
 			val result = doBuild(request)
-			val resultingIndex = result.indexState
-			index.setContainer(containerHandle, resultingIndex.resourceDescriptions)
-			modelpathHashes.put(containerHandle, entry.hash)
+			index.setContainer(containerHandle, result.indexState.resourceDescriptions)
+			indexedModelpathEntries.put(containerHandle, entry)
+			gradleRequest.logger.info('''Indexed «result.affectedResources.filter[getNew !== null].size» of «entry.models.size» models of «entry.location»''')
 		}
 	}
 
