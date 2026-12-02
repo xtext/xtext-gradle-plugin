@@ -14,6 +14,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -33,19 +34,21 @@ import org.eclipse.xtext.resource.impl.ResourceDescriptionsData;
 import org.eclipse.xtext.resource.persistence.SerializableEObjectDescription;
 import org.eclipse.xtext.resource.persistence.SerializableReferenceDescription;
 import org.eclipse.xtext.resource.persistence.SerializableResourceDescription;
+import org.eclipse.xtext.util.UriUtil;
 
 import com.google.common.collect.Lists;
 import com.google.common.hash.HashCode;
 
 /**
- * The index of the sources of a generator task and the files generated from them, as it is stored on disk, together
- * with the classes on the classpath that the sources refer to.
+ * The index of the sources of a generator task and the files generated from them, as it is stored on disk. The file
+ * also contains what the models on the model path exported and the classes on the classpath that the sources refer to.
  * <p>
- * The file has no absolute paths, so that it can be read in another location. A location on the model path is stored
- * as the hash of its entry and the path within that entry. Other files are stored relative to the project directory.
- * A string that occurs more than once is written once and referred to by its number afterwards. The same is done for
- * folders and qualified names. A new one of those is written as a reference to its parent and its last segment, since
- * many of them share their parents.
+ * The file has no absolute paths, so that a build in another location can read it. It stores a location on the model
+ * path as the path within its entry and the position of that entry. The position only counts the entries with a model
+ * at the same path, see {@link ModelpathEntry#byModelPath}. It stores other files relative to the project directory. It
+ * writes a string that occurs more than once only the first time, and then refers to it by its number. It does the same
+ * for folders and qualified names. Many of them share their parents, so it writes a new one as a reference to its
+ * parent and its last segment.
  */
 public class IndexFile {
 	private static final int FORMAT = 1;
@@ -55,45 +58,14 @@ public class IndexFile {
 	private static final int ELSEWHERE = 2;
 	private static final int ON_MODELPATH = 3;
 
-	/**
-	 * What an index was built from: the hashes of the model path entries, in the order of the model path. Entries with
-	 * the same models are listed once.
-	 */
-	public static class Header {
-		private final List<HashCode> modelpath;
-
-		private Header(List<HashCode> modelpath) {
-			this.modelpath = modelpath;
-		}
-
-		public List<HashCode> getModelpath() {
-			return modelpath;
-		}
-	}
-
-	/**
-	 * Returns null when there is no index file or when it has another format.
-	 */
-	public static Header readHeader(File file) throws IOException {
-		if (!file.isFile()) {
-			return null;
-		}
-		try (Reader reader = new Reader(file, null, null)) {
-			return reader.readHeader();
-		} catch (RuntimeException e) {
-			throw new IOException("The index is damaged", e);
-		}
-	}
-
-	public static BuildState read(File file, URI projectDir, List<ModelpathEntry> modelpath) throws IOException {
+	public static BuildState read(File file, File projectDir, List<ModelpathEntry> modelpath) throws IOException {
 		try (Reader reader = new Reader(file, projectDir, modelpath)) {
-			Header header = reader.readHeader();
-			if (header == null) {
+			if (reader.readNumber() != FORMAT) {
 				throw new IOException("The index has another format");
 			}
-			reader.useModelpath(header.modelpath);
+			ModelpathSnapshot models = reader.readModelpathSnapshot();
 			IndexState index = reader.readIndexState();
-			return new BuildState(index, reader.readClasspathSnapshot());
+			return new BuildState(index, reader.readClasspathSnapshot(), models);
 		} catch (RuntimeException e) {
 			throw new IOException("The index is damaged", e);
 		}
@@ -102,12 +74,13 @@ public class IndexFile {
 	/**
 	 * Writes the index to a temporary file first and then replaces the old one. If writing fails, the old one stays.
 	 */
-	public static void write(File file, URI projectDir, List<ModelpathEntry> modelpath, BuildState state)
+	public static void write(File file, File projectDir, List<ModelpathEntry> modelpath, BuildState state)
 			throws IOException {
 		file.getParentFile().mkdirs();
 		File temporary = new File(file.getPath() + ".tmp");
 		try (Writer writer = new Writer(temporary, projectDir, modelpath)) {
-			writer.writeHeader();
+			writer.writeNumber(FORMAT);
+			writer.writeModelpathSnapshot(state.modelpath());
 			writer.writeIndexState(state.index());
 			writer.writeClasspathSnapshot(state.classpath());
 		}
@@ -138,31 +111,29 @@ public class IndexFile {
 		private final URI projectDir;
 		private final String projectDirPrefix;
 		private final List<ModelpathEntry> modelpath;
-		private final List<HashCode> modelpathHashes = new ArrayList<>();
+		private final Map<String, List<ModelpathEntry>> entriesByModel;
 		private final Map<String, Integer> strings = new HashMap<>(1 << 14);
 		private final Map<QualifiedName, Integer> qualifiedNames = new HashMap<>(1 << 14);
 		private final Map<String, Integer> folders = new HashMap<>(1 << 12);
 		private final Map<URI, Location> locations = new HashMap<>(1 << 12);
 
-		Writer(File file, URI projectDir, List<ModelpathEntry> modelpath) throws IOException {
+		Writer(File file, File projectDir, List<ModelpathEntry> modelpath) throws IOException {
 			this.out = new DataOutputStream(new BufferedOutputStream(new FileOutputStream(file), 1 << 16));
-			this.projectDir = projectDir;
-			this.projectDirPrefix = projectDir.toString();
+			this.projectDir = UriUtil.createFolderURI(projectDir);
+			this.projectDirPrefix = this.projectDir.toString();
 			this.modelpath = modelpath;
-			for (ModelpathEntry entry : modelpath) {
-				if (!modelpathHashes.contains(entry.getHash())) {
-					modelpathHashes.add(entry.getHash());
-				}
-			}
+			this.entriesByModel = ModelpathEntry.byModelPath(modelpath);
 		}
 
-		void writeHeader() throws IOException {
-			writeNumber(FORMAT);
-			writeNumber(modelpathHashes.size());
-			for (HashCode hash : modelpathHashes) {
-				byte[] bytes = hash.asBytes();
-				writeNumber(bytes.length);
-				out.write(bytes);
+		void writeModelpathSnapshot(ModelpathSnapshot snapshot) throws IOException {
+			writeNumber(snapshot.getModels().size());
+			for (Map.Entry<String, List<ModelpathSnapshot.Model>> models : snapshot.getModels().entrySet()) {
+				writeString(models.getKey());
+				writeNumber(models.getValue().size());
+				for (ModelpathSnapshot.Model model : models.getValue()) {
+					writeNumber(model.entry());
+					writeExportedObjects(model.description());
+				}
 			}
 		}
 
@@ -198,19 +169,7 @@ public class IndexFile {
 
 		private void writeResourceDescription(IResourceDescription description) throws IOException {
 			writeURI(description.getURI());
-			List<IEObjectDescription> exportedObjects = Lists.newArrayList(description.getExportedObjects());
-			writeNumber(exportedObjects.size());
-			for (IEObjectDescription exported : exportedObjects) {
-				writeURI(exported.getEObjectURI());
-				writeEClass(exported.getEClass());
-				writeQualifiedName(exported.getQualifiedName());
-				String[] userDataKeys = exported.getUserDataKeys();
-				writeNumber(userDataKeys.length);
-				for (String key : userDataKeys) {
-					writeString(key);
-					writeString(exported.getUserData(key));
-				}
-			}
+			writeExportedObjects(description);
 			List<IReferenceDescription> references = Lists.newArrayList(description.getReferenceDescriptions());
 			writeNumber(references.size());
 			for (IReferenceDescription reference : references) {
@@ -224,6 +183,22 @@ public class IndexFile {
 			writeNumber(importedNames.size());
 			for (QualifiedName importedName : importedNames) {
 				writeQualifiedName(importedName);
+			}
+		}
+
+		private void writeExportedObjects(IResourceDescription description) throws IOException {
+			List<IEObjectDescription> exportedObjects = Lists.newArrayList(description.getExportedObjects());
+			writeNumber(exportedObjects.size());
+			for (IEObjectDescription exported : exportedObjects) {
+				writeURI(exported.getEObjectURI());
+				writeEClass(exported.getEClass());
+				writeQualifiedName(exported.getQualifiedName());
+				String[] userDataKeys = exported.getUserDataKeys();
+				writeNumber(userDataKeys.length);
+				for (String key : userDataKeys) {
+					writeString(key);
+					writeString(exported.getUserData(key));
+				}
 			}
 		}
 
@@ -243,8 +218,11 @@ public class IndexFile {
 			String string = location.toString();
 			ModelpathEntry entry = findModelpathEntry(string);
 			if (entry != null) {
-				int kind = ON_MODELPATH + modelpathHashes.indexOf(entry.getHash());
-				return new Location(kind, string.substring(entry.getBaseURI().toString().length()));
+				String path = entry.relativePath(location);
+				int position = entriesByModel.getOrDefault(path, List.of()).indexOf(entry);
+				if (position >= 0) {
+					return new Location(ON_MODELPATH + position, path);
+				}
 			}
 			if (string.startsWith(projectDirPrefix)) {
 				return new Location(IN_PROJECT, string.substring(projectDirPrefix.length()));
@@ -340,7 +318,7 @@ public class IndexFile {
 		/**
 		 * Writes a number that is not negative in as few bytes as possible, seven bits per byte.
 		 */
-		private void writeNumber(int number) throws IOException {
+		void writeNumber(int number) throws IOException {
 			while ((number & ~0x7F) != 0) {
 				out.writeByte((number & 0x7F) | 0x80);
 				number >>>= 7;
@@ -357,42 +335,38 @@ public class IndexFile {
 	private static class Reader implements AutoCloseable {
 		private final DataInputStream in;
 		private final URI projectDir;
-		private final List<ModelpathEntry> modelpath;
-		private final List<URI> modelpathBases = new ArrayList<>();
+		private final Map<String, List<ModelpathEntry>> entriesByModel;
 		private final List<String> strings = new ArrayList<>(1 << 14);
 		private final List<QualifiedName> qualifiedNames = new ArrayList<>(1 << 14);
 		private final List<String> folders = new ArrayList<>(1 << 12);
 		private final Map<LocationKey, URI> locations = new HashMap<>(1 << 12);
 		private final Map<Long, EClass> eClasses = new HashMap<>();
 
-		Reader(File file, URI projectDir, List<ModelpathEntry> modelpath) throws IOException {
+		Reader(File file, File projectDir, List<ModelpathEntry> modelpath) throws IOException {
 			this.in = new DataInputStream(new BufferedInputStream(new FileInputStream(file), 1 << 16));
-			this.projectDir = projectDir;
-			this.modelpath = modelpath;
+			this.projectDir = UriUtil.createFolderURI(projectDir);
+			this.entriesByModel = ModelpathEntry.byModelPath(modelpath);
 		}
 
-		Header readHeader() throws IOException {
-			if (readNumber() != FORMAT) {
-				return null;
-			}
-			int modelpathSize = readNumber();
-			List<HashCode> modelpathHashes = new ArrayList<>(modelpathSize);
-			for (int i = 0; i < modelpathSize; i++) {
-				byte[] bytes = new byte[readNumber()];
-				in.readFully(bytes);
-				modelpathHashes.add(HashCode.fromBytes(bytes));
-			}
-			return new Header(modelpathHashes);
-		}
-
-		void useModelpath(List<HashCode> modelpathHashes) throws IOException {
-			for (HashCode hash : modelpathHashes) {
-				ModelpathEntry entry = modelpath.stream().filter(it -> it.getHash().equals(hash)).findFirst().orElse(null);
-				if (entry == null) {
-					throw new IOException("The index was built from other models on the model path");
+		ModelpathSnapshot readModelpathSnapshot() throws IOException {
+			int pathCount = readNumber();
+			Map<String, List<ModelpathSnapshot.Model>> models = new LinkedHashMap<>(pathCount);
+			for (int i = 0; i < pathCount; i++) {
+				String path = readString();
+				int modelCount = readNumber();
+				List<ModelpathSnapshot.Model> modelsAtPath = new ArrayList<>(modelCount);
+				for (int position = 0; position < modelCount; position++) {
+					int entry = readNumber();
+					SerializableResourceDescription description = new SerializableResourceDescription();
+					description.setURI(onModelpath(position, path));
+					description.setDescriptions(readExportedObjects());
+					description.setReferences(List.of());
+					description.setImportedNames(List.of());
+					modelsAtPath.add(new ModelpathSnapshot.Model(entry, description));
 				}
-				modelpathBases.add(entry.getBaseURI());
+				models.put(path, modelsAtPath);
 			}
+			return new ModelpathSnapshot(models);
 		}
 
 		IndexState readIndexState() throws IOException {
@@ -426,22 +400,7 @@ public class IndexFile {
 		private IResourceDescription readResourceDescription() throws IOException {
 			SerializableResourceDescription description = new SerializableResourceDescription();
 			description.setURI(readURI());
-			int exportedCount = readNumber();
-			List<SerializableEObjectDescription> exportedObjects = new ArrayList<>(exportedCount);
-			for (int i = 0; i < exportedCount; i++) {
-				SerializableEObjectDescription exported = new SerializableEObjectDescription();
-				exported.setEObjectURI(readURI());
-				exported.setEClass(readEClass());
-				exported.setQualifiedName(readQualifiedName());
-				int userDataCount = readNumber();
-				HashMap<String, String> userData = new HashMap<>(userDataCount);
-				for (int j = 0; j < userDataCount; j++) {
-					userData.put(readString(), readString());
-				}
-				exported.setUserData(userData);
-				exportedObjects.add(exported);
-			}
-			description.setDescriptions(exportedObjects);
+			description.setDescriptions(readExportedObjects());
 			int referenceCount = readNumber();
 			List<SerializableReferenceDescription> references = new ArrayList<>(referenceCount);
 			for (int i = 0; i < referenceCount; i++) {
@@ -461,6 +420,25 @@ public class IndexFile {
 			}
 			description.setImportedNames(importedNames);
 			return description;
+		}
+
+		private List<SerializableEObjectDescription> readExportedObjects() throws IOException {
+			int exportedCount = readNumber();
+			List<SerializableEObjectDescription> exportedObjects = new ArrayList<>(exportedCount);
+			for (int i = 0; i < exportedCount; i++) {
+				SerializableEObjectDescription exported = new SerializableEObjectDescription();
+				exported.setEObjectURI(readURI());
+				exported.setEClass(readEClass());
+				exported.setQualifiedName(readQualifiedName());
+				int userDataCount = readNumber();
+				HashMap<String, String> userData = new HashMap<>(userDataCount);
+				for (int j = 0; j < userDataCount; j++) {
+					userData.put(readString(), readString());
+				}
+				exported.setUserData(userData);
+				exportedObjects.add(exported);
+			}
+			return exportedObjects;
 		}
 
 		private URI readURI() throws IOException {
@@ -483,7 +461,19 @@ public class IndexFile {
 			if (kind == ELSEWHERE) {
 				return URI.createURI(path);
 			}
-			return URI.createURI(modelpathBases.get(kind - ON_MODELPATH).toString() + path);
+			return onModelpath(kind - ON_MODELPATH, path);
+		}
+
+		/**
+		 * Finds a model on the current model path. A model that is no longer there gets a URI that no file has. It then
+		 * counts as removed, so the builder builds the sources that refer to it again.
+		 */
+		private URI onModelpath(int position, String path) {
+			List<ModelpathEntry> entries = entriesByModel.getOrDefault(path, List.of());
+			if (position < entries.size()) {
+				return entries.get(position).modelAt(path);
+			}
+			return URI.createURI("removed-model:/" + position + "/" + path);
 		}
 
 		/**
@@ -580,7 +570,7 @@ public class IndexFile {
 			return strings.size() - 1;
 		}
 
-		private int readNumber() throws IOException {
+		int readNumber() throws IOException {
 			int number = 0;
 			for (int shift = 0; shift < 32; shift += 7) {
 				int b = in.readUnsignedByte();

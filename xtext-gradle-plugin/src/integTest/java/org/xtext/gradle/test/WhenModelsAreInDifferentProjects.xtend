@@ -132,20 +132,100 @@ class WhenModelsAreInDifferentProjects extends AbstractIntegrationTest {
 	}
 
 	@Test
-	def void aChangeToAnUpStreamModelRegeneratesTheDownStreamModelsThatReferToIt() {
+	def void projectsWithTheSameNameOfferTheirModelsSeparately() {
+		val right = createProjectsWithTheSameName
+		build('classes')
+		val snapshot = snapshot(downStreamProject.projectDir)
+
+		changeTheModelOf(right)
+		build('classes')
+
+		snapshot.assertChangedClasses('SupplierStatus')
+	}
+
+	@Test
+	def void projectsWithTheSameNameOfferTheirModelsSeparatelyInAnotherLocation() {
+		useLocalBuildCache
+		val right = createProjectsWithTheSameName
+		build('generateXtext', '--build-cache')
+
+		relocate
+		build('generateXtext', '--build-cache').getXtextTask(downStreamProject).shouldBe(TaskOutcome.FROM_CACHE)
+		val snapshot = snapshot(downStreamProject.projectDir)
+		changeTheModelOf(right)
+		build('generateXtext', '--build-cache')
+
+		snapshot.assertChangedClasses('SupplierStatus')
+	}
+
+	/**
+	 * Two projects called shop, each with a model at the same path. Returns the second one.
+	 */
+	private def createProjectsWithTheSameName() {
+		val left = createSubProject("left").createSubProject("shop")
+		val right = createSubProject("right").createSubProject("shop")
+		left.buildFile = javaProject
+		right.buildFile = javaProject
+		downStreamProject.buildFile << '''
+
+			dependencies {
+				implementation project('«left.path»')
+				implementation project('«right.path»')
+			}
+		'''
+		left.createFile('src/main/resources/Shop.dmodel', '''
+			package left {
+				entity Customer {
+				}
+			}
+		''')
+		right.createFile('src/main/resources/Shop.dmodel', '''
+			package right {
+				entity Supplier {
+				}
+			}
+		''')
+		downStreamProject.createFile('src/main/resources/CustomerStatus.statemachine', '''
+			statemachine shop.CustomerStatus for left.Customer
+
+			state open
+			end
+		''')
+		downStreamProject.createFile('src/main/resources/SupplierStatus.statemachine', '''
+			statemachine shop.SupplierStatus for right.Supplier
+
+			state open
+			end
+		''')
+		right
+	}
+
+	private def void changeTheModelOf(ProjectUnderTest right) {
+		right.file('src/main/resources/Shop.dmodel').content = '''
+			package right {
+				entity Supplier {
+					previous: right.Supplier
+				}
+			}
+		'''
+	}
+
+	@Test
+	def void aChangeThatExportsTheSameObjectsRegeneratesNothingDownStream() {
 		build('classes')
 		val snapshot = snapshot(downStreamProject.projectDir)
 
 		order.content = '''
 			package shop {
+
 				entity Order {
-					previous: shop.Order
+
 				}
 			}
 		'''
 		build('classes')
 
-		snapshot.assertChangedClasses('OrderStatus')
+		snapshot.assertChangedClasses()
 	}
 
 	@Test
@@ -233,12 +313,172 @@ class WhenModelsAreInDifferentProjects extends AbstractIntegrationTest {
 	}
 
 	@Test
+	def void anUpStreamChangeAfterTheCodeWasTakenFromTheCacheOnlyRegeneratesWhatRefersToIt() {
+		useLocalBuildCache
+		createUnrelatedModels
+		build('generateXtext', '--build-cache')
+
+		relocate
+		build('generateXtext', '--build-cache').getXtextTask(downStreamProject).shouldBe(TaskOutcome.FROM_CACHE)
+		val snapshot = snapshot(downStreamProject.projectDir)
+		upStreamProject.file('src/main/resources/Order.dmodel').content = '''
+			package shop {
+				entity Order {
+					previous: shop.Order
+				}
+			}
+		'''
+		build('generateXtext', '--build-cache')
+
+		snapshot.assertChangedClasses('OrderStatus')
+	}
+
+	@Test
+	def void afterAFailedBuildOnlyTheDownStreamModelsThatReferToAnUpStreamChangeAreGeneratedAgain() {
+		createUnrelatedModels
+		val broken = downStreamProject.createFile('src/main/resources/Broken.statemachine', '''
+			statemachine shop.Broken for shop.Order
+
+			state open
+			end
+		''')
+		val valid = broken.contentAsString
+		build('generateXtext')
+		val snapshot = snapshot(downStreamProject.projectDir)
+
+		order.content = '''
+			package shop {
+				entity Order {
+					previous: shop.Order
+				}
+			}
+		'''
+		broken.content = valid.replace('shop.Order', 'shop.Missing')
+		buildAndFail('generateXtext')
+		broken.content = valid
+		build('generateXtext')
+
+		snapshot.assertChangedClasses('OrderStatus', 'Broken')
+	}
+
+	@Test
+	def void aChangedUpStreamClassAndModelOnlyRegenerateTheDownStreamFilesThatReferToThem() {
+		downStreamProject.buildFile << '''
+			apply plugin: 'org.xtext.xtend'
+
+			dependencies {
+				implementation 'org.eclipse.xtext:org.eclipse.xtend.lib:«xtextVersion»'
+			}
+		'''
+		createUnrelatedModels
+		val prices = upStreamProject.createFile('src/main/java/shop/Prices.java', '''
+			package shop;
+
+			public class Prices {
+				public static int total() {
+					return 0;
+				}
+			}
+		''')
+		downStreamProject.createFile('src/main/java/shop/Report.xtend', '''
+			package shop
+
+			class Report {
+				def total() {
+					Prices.total
+				}
+			}
+		''')
+		downStreamProject.createFile('src/main/java/shop/Unrelated.xtend', '''
+			package shop
+
+			class Unrelated {}
+		''')
+		build('generateXtext')
+		val snapshot = snapshot(downStreamProject.projectDir)
+
+		prices.content = prices.contentAsString.replace('public static int total()', 'public static long total()')
+		order.content = '''
+			package shop {
+				entity Order {
+					previous: shop.Order
+				}
+			}
+		'''
+		build('generateXtext')
+
+		snapshot.assertChangedClasses('Report', 'OrderStatus')
+	}
+
+	private def void createUnrelatedModels() {
+		upStreamProject.createFile('src/main/resources/Unrelated.dmodel', '''
+			package shop {
+				entity Unrelated {
+				}
+			}
+		''')
+		downStreamProject.createFile('src/main/resources/UnrelatedStatus.statemachine', '''
+			statemachine shop.UnrelatedStatus for shop.Unrelated
+
+			state open
+			end
+		''')
+	}
+
+	@Test
 	def void theIndexOfTheDownStreamProjectHasNoAbsolutePaths() {
 		build('generateXtext')
 
-		val index = new String(downStreamProject.file('build/tmp/generateXtext/xtext-index').content, StandardCharsets.UTF_8)
-		assertFalse(index.contains(rootProject.projectDir.parentFile.name))
+		val index = new String(downStreamProject.file('build/tmp/generateXtext/xtext-index').content, StandardCharsets.ISO_8859_1)
+		assertFalse(index.replaceAll("[^ -~]", "|"), index.contains(rootProject.projectDir.parentFile.name))
 	}
+
+	@Test
+	def void aNameRefersToTheFirstProjectThatExportsItAlsoAfterTheProjectsChangedPlaces() {
+		val left = createSubProject("left")
+		val right = createSubProject("right")
+		left.buildFile = javaProject
+		right.buildFile = javaProject
+		left.createFile('src/main/resources/Order.dmodel', '''
+			package shop {
+				entity Order {
+					fromLeft: shop.Order
+				}
+			}
+		''')
+		right.createFile('src/main/resources/legacy/Order.dmodel', '''
+			package shop {
+				entity Order {
+					fromRight: shop.Order
+				}
+			}
+		''')
+		val consumer = createSubProject("consumer")
+		consumer.createFile('src/main/resources/Return.dmodel', '''
+			package shop {
+				entity Return extends shop.Order {
+				}
+			}
+		''')
+		val returnClass = consumer.file('build/dmodel/main/shop/Return.java')
+		consumer.buildFile = modelsOf(left, right)
+		build(consumer.path + ':generateXtext')
+		assertTrue(returnClass.contentAsString.contains('"fromLeft"'))
+
+		consumer.buildFile = modelsOf(right, left)
+		build(consumer.path + ':generateXtext')
+
+		assertTrue(returnClass.contentAsString.contains('"fromRight"'))
+	}
+
+	private def modelsOf(ProjectUnderTest first, ProjectUnderTest second) '''
+		«javaProject»
+
+		dependencies {
+			xtextModels project('«first.path»')
+			xtextModels project('«second.path»')
+		}
+	'''
 
 	@Test
 	def void anUpStreamModelCannotBeReferredToAfterItWasRemoved() {

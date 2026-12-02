@@ -14,6 +14,7 @@ import org.eclipse.emf.common.util.URI
 import org.eclipse.xtext.ISetup
 import org.eclipse.xtext.build.BuildRequest
 import org.eclipse.xtext.build.IncrementalBuilder
+import org.eclipse.xtext.build.Indexer
 import org.eclipse.xtext.build.IndexState
 import org.eclipse.xtext.build.Indexer
 import org.eclipse.xtext.build.Source2GeneratedMapping
@@ -68,6 +69,9 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 		val validator = new GradleValidationCallback(gradleRequest.logger)
 
 		val modelpath = indexModelpath(gradleRequest)
+		val currentModels = ModelpathSnapshot.take(modelpath) [
+			index.getContainer(containerHandle(location, gradleRequest)) ?: new ResourceDescriptionsData(emptyList)
+		]
 		val stateOfGeneratedCode = if (gradleRequest.incremental) findStateOfGeneratedCode(gradleRequest, modelpath)
 		val classpath = gradleRequest.allClasspathEntries
 		val namesBefore = stateOfGeneratedCode?.index?.resourceDescriptions?.referencedNames
@@ -87,7 +91,8 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 				} else {
 					dirtyFiles = gradleRequest.dirtyFiles.map[URI.createFileURI(absolutePath)].toList
 					state = stateOfGeneratedCode.index
-					externalDeltas = stateOfGeneratedCode.classpath.findDeltas(currentClasses).toList
+					val classDeltas = stateOfGeneratedCode.classpath.findDeltas(currentClasses)
+					externalDeltas = (classDeltas + stateOfGeneratedCode.modelpath.findChanges(currentModels)).toList
 					compareIndexWithSources(gradleRequest)
 				}
 				prepare(gradleRequest, validator, transaction)
@@ -109,7 +114,7 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 			} else {
 				currentClasses.withNames(classpath, namesBefore, names)
 			}
-			IndexFile.write(gradleRequest.indexFile, request.baseDir, modelpath, new BuildState(resultingIndex, classes))
+			IndexFile.write(gradleRequest.indexFile, gradleRequest.projectDir, modelpath, new BuildState(resultingIndex, classes, currentModels))
 		} catch (Throwable failure) {
 			transaction.rollback
 			throw failure
@@ -153,18 +158,16 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 	}
 
 	/**
-	 * Reads the state of the index from the index file. That state matches the generated code on disk. The index is not
-	 * kept in memory. Otherwise the memory of a daemon would grow with the number of projects it builds. Returns null
-	 * when everything has to be generated again. That is the case when there is no usable index, or when the models on
-	 * the model path changed. A change of these models can affect every source.
+	 * Reads the state of the index from the index file. That state matches the generated code on disk. The builder does
+	 * not keep the index in memory. Otherwise the memory of a daemon would grow with the number of projects it builds.
+	 * Returns null when there is no usable index and everything has to be generated again.
 	 */
 	private def BuildState findStateOfGeneratedCode(GradleBuildRequest gradleRequest, List<ModelpathEntry> modelpath) {
+		if (!gradleRequest.indexFile.isFile) {
+			return null
+		}
 		try {
-			val header = IndexFile.readHeader(gradleRequest.indexFile)
-			if (header === null || header.modelpath != modelpath.map[hash].toSet.toList) {
-				return null
-			}
-			IndexFile.read(gradleRequest.indexFile, createFolderURI(gradleRequest.projectDir), modelpath)
+			IndexFile.read(gradleRequest.indexFile, gradleRequest.projectDir, modelpath)
 		} catch (IOException e) {
 			gradleRequest.logger.info("Generating everything again, because the index could not be read.", e)
 			null
