@@ -22,10 +22,8 @@ class WhenFormattingTheSources extends AbstractXtendIntegrationTest {
 
 		val result = buildAndFail('xtextFormatCheck')
 
-		assertTrue(result.output.contains('''
-			These files need formatting. Run the task xtextFormat to format them:
-			  src/main/java/Unformatted.xtend
-		'''))
+		assertTrue(result.output.contains("These files need formatting. Run the task xtextFormat to format them:"))
+		assertTrue(result.output.contains("  src/main/java/Unformatted.xtend"))
 		assertFalse(result.output.contains('src/main/java/Formatted.xtend'))
 	}
 
