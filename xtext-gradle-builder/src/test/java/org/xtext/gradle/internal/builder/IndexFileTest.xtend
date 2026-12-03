@@ -236,10 +236,6 @@ class IndexFileTest {
 		new ModelpathEntry(location)[fileExtension == "mydsl"]
 	}
 
-	private def URI modelAt(ModelpathEntry entry, String path) {
-		URI.createURI(entry.baseURI.toString + path)
-	}
-
 	private def URI fileURI(File file) {
 		URI.createFileURI(file.absolutePath)
 	}

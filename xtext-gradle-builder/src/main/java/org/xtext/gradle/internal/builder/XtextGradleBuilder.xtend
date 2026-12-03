@@ -15,7 +15,6 @@ import org.eclipse.xtext.build.BuildRequest
 import org.eclipse.xtext.build.IncrementalBuilder
 import org.eclipse.xtext.build.Indexer
 import org.eclipse.xtext.build.IndexState
-import org.eclipse.xtext.build.Indexer
 import org.eclipse.xtext.build.Source2GeneratedMapping
 import org.eclipse.xtext.generator.OutputConfiguration
 import org.eclipse.xtext.generator.OutputConfigurationAdapter
@@ -198,7 +197,10 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 		val indexed = request.state.resourceDescriptions.allResourceDescriptions.map[URI].toSet
 		request.deletedFiles = indexed.filter[!files.contains(it)].toList
 		val dirty = new LinkedHashSet(request.dirtyFiles)
-		dirty += files.filter[!indexed.contains(it) && registry.getResourceServiceProvider(it)?.canHandle(it) == true]
+		dirty += files.filter[!indexed.contains(it)].filter [
+			val language = registry.getResourceServiceProvider(it)
+			language !== null && language.canHandle(it)
+		]
 		request.dirtyFiles = dirty.toList
 	}
 
