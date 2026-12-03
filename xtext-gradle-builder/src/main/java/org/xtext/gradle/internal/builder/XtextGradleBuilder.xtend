@@ -31,6 +31,7 @@ import org.eclipse.xtext.xbase.compiler.GeneratorConfig
 import org.eclipse.xtext.xbase.compiler.GeneratorConfigProvider
 import org.gradle.api.GradleException
 import org.xtext.gradle.internal.protocol.GradleBuildRequest
+import org.xtext.gradle.internal.protocol.GradleFormatRequest
 import org.xtext.gradle.internal.protocol.GradleInstallDebugInfoRequest
 import org.xtext.gradle.internal.protocol.IncrementalXtextBuilder
 
@@ -125,7 +126,7 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 		GeneratedFilesTransaction transaction) {
 		baseDir = createFolderURI(gradleRequest.projectDir)
 		afterValidate = validator
-		preparResourceSet(SOURCES, state.resourceDescriptions, gradleRequest)
+		resourceSet = createResourceSet(SOURCES, state.resourceDescriptions, gradleRequest)
 		resourceSet.URIConverter.URIHandlers.add(0, transaction.URIHandler)
 	}
 
@@ -252,7 +253,7 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 					index.getContainer(containerHandle).copy
 				}
 				state = new IndexState(indexChunk, new Source2GeneratedMapping)
-				preparResourceSet(containerHandle, indexChunk, gradleRequest)
+				resourceSet = createResourceSet(containerHandle, indexChunk, gradleRequest)
 			]
 
 			val result = doBuild(request)
@@ -270,8 +271,8 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 		modelpathEntry.path + "?" + gradleRequest.modelpathFileExtensions.sort.join(",")
 	}
 
-	private def preparResourceSet(BuildRequest it, String containerHandle, ResourceDescriptionsData indexChunk, GradleBuildRequest gradleRequest) {
-		resourceSet = sharedInjector.getInstance(XtextResourceSet) => [
+	private def createResourceSet(String containerHandle, ResourceDescriptionsData indexChunk, GradleBuildRequest gradleRequest) {
+		sharedInjector.getInstance(XtextResourceSet) => [
 			val jvmTypesLoader = gradleRequest.jvmTypesLoader
 			classpathURIContext = jvmTypesLoader
 			if (runsActiveAnnotations) {
@@ -293,7 +294,7 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 			val registry = IResourceServiceProvider.Registry.INSTANCE
 			incrementalbuilder.build(request, [uri|registry.getResourceServiceProvider(uri)])
 		} finally {
-			cleanup(request)
+			cleanup(request.resourceSet)
 		}
 	}
 
@@ -302,8 +303,7 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 			JdkClasses.of(gradleRequest.javaHome, gradleRequest.javaRelease))
 	}
 
-	private def cleanup(BuildRequest request) {
-		val resourceSet = request.resourceSet
+	private def cleanup(XtextResourceSet resourceSet) {
 		val jvmTypesLoader = resourceSet.classpathURIContext
 		if(jvmTypesLoader instanceof Closeable) {
 			jvmTypesLoader.close
@@ -380,5 +380,32 @@ class XtextGradleBuilder implements IncrementalXtextBuilder {
 
 	override void installDebugInfo(GradleInstallDebugInfoRequest request) {
 		debugInfoInstaller.installDebugInfo(request)
+	}
+
+	override void format(GradleFormatRequest gradleRequest) {
+		indexModelpath(gradleRequest)
+		val resourceSet = createResourceSet(SOURCES, indexSources(gradleRequest), gradleRequest)
+		try {
+			val formatter = new SourceFormatter(gradleRequest, resourceSet)
+			for (file : gradleRequest.filesToFormat.sort) {
+				formatter.format(file)
+			}
+		} finally {
+			cleanup(resourceSet)
+		}
+	}
+
+	/**
+	 * Indexes all sources without validating them, so that the files to format can refer to each other.
+	 */
+	private def indexSources(GradleBuildRequest gradleRequest) {
+		val sources = new ResourceDescriptionsData(emptyList)
+		val request = new BuildRequest => [
+			indexOnly = true
+			dirtyFiles += gradleRequest.allFiles.map[URI.createFileURI(absolutePath)]
+			state = new IndexState(sources, new Source2GeneratedMapping)
+			resourceSet = createResourceSet(SOURCES, sources, gradleRequest)
+		]
+		doBuild(request).indexState.resourceDescriptions
 	}
 }

@@ -22,6 +22,7 @@ import org.gradle.api.attributes.Usage
 import org.gradle.api.attributes.java.TargetJvmEnvironment
 import org.gradle.api.component.AdhocComponentWithVariants
 import org.gradle.api.component.SoftwareComponentFactory
+import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.FileCollection
 import org.gradle.api.file.FileTree
@@ -37,7 +38,10 @@ import org.gradle.language.jvm.tasks.ProcessResources
 import org.gradle.plugins.ide.eclipse.model.EclipseModel
 import org.xtext.gradle.tasks.LanguageSettings
 import org.xtext.gradle.tasks.XtextEclipseSettings
+import org.xtext.gradle.tasks.XtextFormat
 import org.xtext.gradle.tasks.XtextGenerate
+import org.xtext.gradle.internal.ApplyFormat
+import org.xtext.gradle.internal.CheckFormat
 import org.xtext.gradle.internal.DefaultXtextSourceSetOutputs
 import org.xtext.gradle.internal.CompilationStart
 import org.xtext.gradle.internal.EclipsePreferenceMapper
@@ -61,6 +65,7 @@ class XtextBuilderPlugin implements Plugin<Project> {
 	Configuration xtextLanguages
 	Provider<XtextBuilders> builders
 	AdhocComponentWithVariants publishedModels
+	ConfigurableFileCollection formattedFiles
 
 	@Inject
 	new(SoftwareComponentFactory softwareComponentFactory) {
@@ -85,7 +90,9 @@ class XtextBuilderPlugin implements Plugin<Project> {
 		]
 		publishedModels = softwareComponentFactory.adhoc("xtext")
 		project.components.add(publishedModels)
+		formattedFiles = project.objects.fileCollection
 		createGeneratorTasks
+		createFormatTasks
 		configureDefaults
 		integrateWithJavaPlugin
 		letTestModelsReferToMainModels
@@ -105,13 +112,57 @@ class XtextBuilderPlugin implements Plugin<Project> {
 				]
 			]
 			(sourceSet.output as DefaultXtextSourceSetOutputs).builtBy(generatorTask)
+			createFormatterTask(sourceSet, generatorTask)
 			setupXtextClasspath(sourceSet, generatorTask)
 			setupModelpath(sourceSet, generatorTask)
 		]
 	}
 
 	/**
-	 * Makes the values that the build script set for a language the defaults of a generator task.
+	 * Creates the task that writes the formatted files of a source set into a folder of its own. It reads the sources
+	 * like the generator does.
+	 */
+	private def createFormatterTask(XtextSourceSet sourceSet, TaskProvider<XtextGenerate> generatorTask) {
+		val formatterTask = project.tasks.register(sourceSet.generatorTaskName + "Format", XtextFormat) [
+			description = '''Organizes the imports of the files of the Xtext languages for the «sourceSet.name» source set and formats them into a folder of its own.'''
+			val generator = generatorTask.get
+			sourceDirectories.from(generator.sourceDirectories)
+			sources.from(generator.sources)
+			classpath.from(generator.classpath)
+			annotationProcessorPath.from(generator.annotationProcessorPath)
+			modelpath.from(generator.modelpath)
+			xtextClasspath.from(generator.xtextClasspath)
+			javaCompiler.convention(generator.javaCompiler)
+			options.encoding.convention(generator.options.encoding)
+			options.release.convention(generator.options.release)
+			outputDirectory.convention(project.layout.buildDirectory.dir('''xtextFormat/«sourceSet.name»'''))
+			val task = it
+			xtext.languages.all [ language |
+				task.languages.create(language.name).mirror(language, sourceSet)
+			]
+		]
+		formattedFiles.from(formatterTask.flatMap[outputDirectory])
+	}
+
+	/**
+	 * Creates the tasks that format the files of all source sets and that check whether they are formatted.
+	 */
+	private def createFormatTasks() {
+		project.tasks.register(ApplyFormat.NAME, ApplyFormat) [
+			group = "formatting"
+			description = "Organizes the imports of the files of the Xtext languages and formats them."
+			it.formattedFiles.from(this.formattedFiles)
+		]
+		project.tasks.register(CheckFormat.NAME, CheckFormat) [
+			group = "verification"
+			description = "Checks that the files of the Xtext languages are formatted."
+			it.formattedFiles.from(this.formattedFiles)
+			mustRunAfter(ApplyFormat.NAME)
+		]
+	}
+
+	/**
+	 * Makes the values that the build script set for a language the defaults of a task.
 	 */
 	private def void mirror(LanguageSettings settings, Language language, XtextSourceSet sourceSet) {
 		val generator = language.generator

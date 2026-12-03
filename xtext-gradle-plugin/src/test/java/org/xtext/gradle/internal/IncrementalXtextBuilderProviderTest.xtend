@@ -6,6 +6,7 @@ import java.util.Set
 import java.util.concurrent.CountDownLatch
 import org.junit.Test
 import org.xtext.gradle.internal.protocol.GradleBuildRequest
+import org.xtext.gradle.internal.protocol.GradleFormatRequest
 import org.xtext.gradle.internal.protocol.GradleInstallDebugInfoRequest
 import org.xtext.gradle.internal.protocol.IncrementalXtextBuilder
 
@@ -102,6 +103,9 @@ class IncrementalXtextBuilderProviderTest {
 		}
 
 		override installDebugInfo(GradleInstallDebugInfoRequest request) {
+		}
+
+		override format(GradleFormatRequest request) {
 		}
 	}
 }
