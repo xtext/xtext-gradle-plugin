@@ -127,25 +127,47 @@ blockquote {
  */
 pre,
 code {
-    font-size: 15px;
-    border: 1px solid $grey-color-light;
+    font-size: 14px;
     border-radius: 3px;
-    background-color: #eef;
+    background-color: #f6f8fa;
 }
 
 code {
-    padding: 1px 5px;
+    padding: 1px 4px;
 }
 
 pre {
     padding: 8px 12px;
-    overflow-x: scroll;
+    border: 1px solid $grey-color-light;
+    overflow-x: auto;
 
     > code {
-        border: 0;
-        padding-right: 0;
-        padding-left: 0;
+        padding: 0;
+        background-color: transparent;
     }
+}
+
+
+
+/**
+ * Tables
+ */
+table {
+    margin-bottom: $spacing-unit / 2;
+    border-collapse: collapse;
+    font-size: $small-font-size;
+}
+
+th,
+td {
+    padding: 6px 10px;
+    border: 1px solid $grey-color-light;
+    text-align: left;
+    vertical-align: top;
+}
+
+th {
+    background-color: #f6f8fa;
 }
 
 

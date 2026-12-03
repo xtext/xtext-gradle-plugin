@@ -1,0 +1,23 @@
+/**
+ * Tabs that switch the build scripts between the Kotlin and the Groovy DSL
+ */
+.dsl-tab-bar {
+    margin-bottom: 5px;
+}
+
+.dsl-tab {
+    font: inherit;
+    font-size: $small-font-size;
+    padding: 2px 10px;
+    margin-right: 5px;
+    border: 1px solid $grey-color-light;
+    border-radius: 3px;
+    background-color: $background-color;
+    color: $grey-color-dark;
+    cursor: pointer;
+
+    &.selected {
+        border-color: $brand-color;
+        color: $brand-color;
+    }
+}
