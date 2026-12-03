@@ -50,7 +50,3 @@ languageGenerators.each { language, generator ->
 		}
 	}
 }
-
-tasks.named('generateXtext') {
-	dependsOn(languageGenerators.values())
-}

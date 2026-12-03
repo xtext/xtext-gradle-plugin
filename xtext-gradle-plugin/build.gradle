@@ -87,8 +87,6 @@ dependencies {
 	testImplementation 'org.ow2.asm:asm:9.11.1'
 }
 
-javadoc.dependsOn generateXtext
-
 def minimumVersions = tasks.register('minimumVersions', WriteProperties) {
 	destinationFile = layout.buildDirectory.file('minimum-versions.properties')
 	property 'gradle', minimumGradleVersion
