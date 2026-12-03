@@ -45,7 +45,6 @@ class BuildingASimpleXtendProjectWithStandardCharsets extends AbstractXtendInteg
 	@Test
 	def void canCompileWithCharset() {
 		buildFile << '''
-			«xtendPluginSnippet»
 			tasks.withType(«JavaCompile.name») {
 				options.encoding = "«charset.name»"
 			}

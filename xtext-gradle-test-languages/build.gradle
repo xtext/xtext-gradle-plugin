@@ -1,0 +1,56 @@
+plugins {
+	id 'org.xtext.xtend'
+}
+
+description = 'Two Xtext languages that refer to each other. The integration tests of the plugin generate code with them.'
+
+configurations {
+	mwe2 {
+		extendsFrom implementation
+	}
+}
+
+dependencies {
+	implementation platform("org.eclipse.xtext:xtext-dev-bom:$minimumXtextVersion")
+	implementation "org.eclipse.xtext:org.eclipse.xtext:$minimumXtextVersion"
+	implementation "org.eclipse.xtext:org.eclipse.xtend.lib:$minimumXtextVersion"
+	mwe2 'org.eclipse.emf:org.eclipse.emf.mwe2.launch'
+	mwe2 "org.eclipse.xtext:org.eclipse.xtext.common.types:$minimumXtextVersion"
+	mwe2 "org.eclipse.xtext:org.eclipse.xtext.xtext.generator:$minimumXtextVersion"
+	mwe2 'org.eclipse.xtext:xtext-antlr-generator'
+}
+
+def languageGenerators = ['domainmodel', 'statemachine'].collectEntries { language ->
+	def grammarDirectory = "src/main/java/org/example/$language"
+	[language, tasks.register("generate${language.capitalize()}Language", JavaExec) {
+		description = "Generates the parser and the model of the $language language from its grammar."
+		group = 'build'
+		mainClass = 'org.eclipse.emf.mwe2.launch.runtime.Mwe2Launcher'
+		classpath = configurations.mwe2
+		args "$grammarDirectory/Generate${language.capitalize()}.mwe2"
+		inputs.files(fileTree(grammarDirectory) { include '*.xtext', '*.mwe2' })
+			.withPropertyName('grammar')
+			.withPathSensitivity(PathSensitivity.RELATIVE)
+		outputs.dir(layout.buildDirectory.dir(language))
+	}]
+}
+
+languageGenerators.statemachine.configure {
+	inputs.files(languageGenerators.domainmodel)
+		.withPropertyName('importedModel')
+		.withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
+languageGenerators.each { language, generator ->
+	def generatedSources = generator.map { layout.buildDirectory.dir("$language/src-gen").get() }
+	sourceSets.main.java.srcDir(generatedSources)
+	tasks.named('processResources') {
+		from(generatedSources) {
+			include '**/*.xtextbin', '**/*.tokens'
+		}
+	}
+}
+
+tasks.named('generateXtext') {
+	dependsOn(languageGenerators.values())
+}

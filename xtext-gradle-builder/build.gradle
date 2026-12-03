@@ -1,13 +1,20 @@
-description 'A small wrapper for Xtext to make it easier to use from Gradle'
+plugins {
+	id 'org.xtext.xtend'
+}
 
-apply plugin: 'org.xtext.xtend'
+description = 'A small wrapper for Xtext to make it easier to use from Gradle'
 
 dependencies {
 	compileOnly project(':xtext-gradle-protocol')
 	compileOnly gradleApi()
-	compileOnly "org.eclipse.xtend:org.eclipse.xtend.lib:$minimumXtextVersion"
+	compileOnly "org.eclipse.xtext:org.eclipse.xtend.lib:$minimumXtextVersion"
 	compileOnly "org.eclipse.xtext:org.eclipse.xtext:$minimumXtextVersion"
 	compileOnly "org.eclipse.xtext:org.eclipse.xtext.smap:$minimumXtextVersion"
 	compileOnly "org.eclipse.xtext:org.eclipse.xtext.xbase:$minimumXtextVersion"
 	compileOnly "org.eclipse.xtext:org.eclipse.xtext.java:$minimumXtextVersion"
+	compileOnly "org.eclipse.xtext:org.eclipse.xtend.core:$minimumXtextVersion"
+	testImplementation "org.eclipse.xtext:org.eclipse.xtend.lib:$minimumXtextVersion"
+	testImplementation "org.eclipse.xtext:org.eclipse.xtext:$minimumXtextVersion"
+	testImplementation "org.eclipse.xtext:org.eclipse.xtext.common.types:$minimumXtextVersion"
+	testImplementation gradleApi()
 }

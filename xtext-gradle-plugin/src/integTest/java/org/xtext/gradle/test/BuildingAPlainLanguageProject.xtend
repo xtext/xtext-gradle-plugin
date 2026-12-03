@@ -3,57 +3,80 @@ package org.xtext.gradle.test
 import org.gradle.testkit.runner.TaskOutcome
 import org.junit.Test
 
-//TODO use a different language than Xtend
+import static org.junit.Assert.*
+
 class BuildingAPlainLanguageProject extends AbstractIntegrationTest {
 
 	override setup() {
 		super.setup
-		buildFile << '''
-			apply plugin: 'org.xtext.builder'
-
-			configurations {
-				compile
-			}
-
-			dependencies {
-				compile 'org.eclipse.xtend:org.eclipse.xtend.lib:«xtextVersion»'
-				xtextLanguages 'org.eclipse.xtend:org.eclipse.xtend.core:«xtextVersion»'
-			}
-
-			xtext {
-				version = '«xtextVersion»'
-				languages {
-					xtend {
-						setup = 'org.eclipse.xtend.core.XtendStandaloneSetup'
-					}
-				}
-				sourceSets {
-					main {
-						srcDir 'src/main/xtend'
-					}
-				}
-			}
-
-			generateXtext.classpath.from(configurations.compile)
-		'''
+		buildFile << plainLanguageBuildScript
 	}
 
 	@Test
 	def theGeneratorShouldRunOnValidInput() {
-		file('src/main/xtend/HelloWorld.xtend').content = '''
-			class HelloWorld {}
+		file('src/main/models/HelloWorld.dmodel').content = '''
+			entity HelloWorld {}
 		'''
 
 		build("generateXtext")
 
-		file('build/xtend/main/HelloWorld.java').shouldExist
-		file('build/xtend/main/.HelloWorld.java._trace').shouldExist
+		file('build/dmodel/main/HelloWorld.java').shouldExist
+	}
+
+	@Test
+	def void theJavaVersionIsTheOneOfTheBuildWithoutAJavaCompiler() {
+		buildFile << '''
+			tasks.register('printJavaVersion') {
+				def javaVersion = tasks.named('generateXtext').flatMap { it.languages.dmodel.javaSourceLevel }
+				doLast {
+					println "generates Java ${javaVersion.get()}, build runs on Java ${JavaVersion.current().majorVersion}"
+				}
+			}
+		'''
+
+		val output = build('printJavaVersion').output
+
+		val versions = java.util.regex.Pattern.compile('generates Java (\\d+), build runs on Java (\\d+)').matcher(output)
+		assertTrue(versions.find)
+		assertEquals(versions.group(2), versions.group(1))
+	}
+
+	@Test
+	def void theFirstEntryOfTheModelpathWins() {
+		createFile('first/shop/Order.dmodel', '''
+			package shop {
+				entity Order {
+					fromFirst: Order
+				}
+			}
+		''')
+		createFile('second/shop/Order.dmodel', '''
+			package shop {
+				entity Order {
+					fromSecond: Order
+				}
+			}
+		''')
+		createFile('src/main/models/Special.dmodel', '''
+			entity Special extends shop.Order {}
+		''')
+		val modelpath = "generateXtext.modelpath.from('first', 'second')"
+		buildFile << modelpath
+
+		build('generateXtext')
+		val firstWins = file('build/dmodel/main/Special.java').contentAsString
+		buildFile.content = buildFile.contentAsString.replace(modelpath, "generateXtext.modelpath.from('second', 'first')")
+		build('generateXtext')
+		val secondWins = file('build/dmodel/main/Special.java').contentAsString
+
+		assertTrue(firstWins, firstWins.contains('PROPERTIES = {"fromFirst"}'))
+		assertTrue(secondWins, secondWins.contains('PROPERTIES = {"fromSecond"}'))
 	}
 
 	@Test
 	def theGeneratorShouldNotRunWhenAllFilesAreUpToDate() {
-		file('src/main/xtend/HelloWorld.xtend').content = '''
-			class HelloWorld {}
+		file('src/main/models/HelloWorld.dmodel').content = '''
+			entity HelloWorld {}
 		'''
 
 		build("generateXtext")
@@ -63,23 +86,23 @@ class BuildingAPlainLanguageProject extends AbstractIntegrationTest {
 
 	@Test
 	def theGeneratorShouldOnlyRunForAffectedFiles() {
-		val upStream = createFile('src/main/xtend/UpStream.xtend', '''
-			class UpStream {}
+		val upStream = createFile('src/main/models/UpStream.dmodel', '''
+			entity UpStream {}
 		''')
-		createFile('src/main/xtend/DownStream.xtend', '''
-			class DownStream {
-				UpStream upStream
+		createFile('src/main/models/DownStream.dmodel', '''
+			entity DownStream {
+				upStream: UpStream
 			}
 		''')
-		createFile('src/main/xtend/Unrelated.xtend', '''
-			class Unrelated {}
+		createFile('src/main/models/Unrelated.dmodel', '''
+			entity Unrelated {}
 		''')
 		build("generateXtext")
 		val snapshot = snapshot(projectDir)
 
 		upStream.content = '''
-			class UpStream {
-				def void foo() {}
+			entity UpStream {
+				unrelated: Unrelated
 			}
 		'''
 		build("generateXtext")
@@ -88,59 +111,121 @@ class BuildingAPlainLanguageProject extends AbstractIntegrationTest {
 	}
 
 	@Test
-	def void generateOnceFoldersAreNotCleanedByCleanBuilds() {
-		buildFile << '''xtext.languages.xtend.generator.outlet.cleanAutomatically = false'''
-		file('src/main/java/com/example/HelloWorld.xtend').content = '''
-			package com.example
-			class HelloWorld {}
+	def void aSourceSetCanReferToTheModelsOnItsModelpath() {
+		putMainModelsOnTheModelpathOfTheTests
+
+		build("generateTestXtext")
+
+		file('build/dmodel/test/DownStream.java').shouldExist
+	}
+
+	@Test
+	def void theModelsOfAFolderCannotBeReferredToAfterItWasRemoved() {
+		putMainModelsOnTheModelpathOfTheTests
+		build("generateTestXtext")
+
+		file('src/main/models/UpStream.dmodel').delete
+		file('src/main/models').delete
+		val result = buildAndFail("generateTestXtext")
+
+		assertTrue(result.output.contains("Couldn't resolve reference to Entity 'UpStream'"))
+	}
+
+	@Test
+	def void theModelsOfAFolderCannotBeReferredToAfterItWasRemovedAndAllTasksRunAgain() {
+		putMainModelsOnTheModelpathOfTheTests
+		build("generateTestXtext")
+
+		file('src/main/models/UpStream.dmodel').delete
+		file('src/main/models').delete
+		val result = buildAndFail("generateTestXtext", "--rerun-tasks")
+
+		assertTrue(result.output.contains("Couldn't resolve reference to Entity 'UpStream'"))
+	}
+
+	@Test
+	def void aChangeToAFileThatIsNoModelInAFolderOfTheModelpathRunsNothingAgain() {
+		putMainModelsOnTheModelpathOfTheTests
+		build("generateTestXtext")
+
+		createFile('src/main/models/notes.txt', 'Not a model')
+		val result = build("generateTestXtext")
+
+		result.task(':generateTestXtext').shouldBeUpToDate
+	}
+
+	private def void putMainModelsOnTheModelpathOfTheTests() {
+		buildFile << '''
+			xtext.sourceSets {
+				test {
+					sources.srcDir 'src/test/models'
+				}
+			}
+
+			generateTestXtext.modelpath.from(xtext.sourceSets.main.sources.sourceDirectories)
 		'''
-		val staleFile = file('build/xtend/main/com/example/Foo.java')
+		createFile('src/main/models/UpStream.dmodel', '''
+			entity UpStream {}
+		''')
+		createFile('src/test/models/DownStream.dmodel', '''
+			entity DownStream extends UpStream {}
+		''')
+	}
+
+	@Test
+	def void generateOnceFoldersAreNotCleanedByCleanBuildsOrCleanTasks() {
+		buildFile << '''xtext.languages.dmodel.generator.outlet.cleanAutomatically = false'''
+		file('src/main/models/com/example/HelloWorld.dmodel').content = '''
+			package com.example {
+				entity HelloWorld {}
+			}
+		'''
+		val staleFile = file('build/dmodel/main/com/example/Foo.java')
 		staleFile.content = '''
 			package com.example;
 			public class Foo {}
 		'''
 
-		// when
 		build('generateXtext')
+		staleFile.shouldExist
 
-		// then
+		build('cleanGenerateXtext')
 		staleFile.shouldExist
 	}
 
 	@Test
-	def void generateOnceFilesAreNotOverwrittenWhenTheirSourceChanges() {
-		buildFile << '''xtext.languages.xtend.generator.outlet.cleanAutomatically = false'''
-		val sourceFile = file('src/main/java/com/example/HelloWorld.xtend')
+	def void generateOnceFilesKeepTheirEditsWhenTheirSourceChanges() {
+		buildFile << '''xtext.languages.dmodel.generator.outlet.cleanAutomatically = false'''
+		val sourceFile = file('src/main/models/com/example/HelloWorld.dmodel')
 		sourceFile.content = '''
-			package com.example
-			class HelloWorld {}
+			package com.example {
+				entity HelloWorld {}
+			}
 		'''
 		build('generateXtext')
-		val snapshot = snapshot(projectDir)
+		val generated = file('build/dmodel/main/com/example/HelloWorld.java')
+		generated.content = generated.contentAsString + "// edited"
 
 		sourceFile << "//change"
 		build('generateXtext')
-		snapshot.assertChangedClasses()
+
+		assertTrue(generated.contentAsString.endsWith("// edited"))
 	}
 
 	@Test
-	def void generateOnceFoldersAreNotCleanedByGradleClean() {
-		buildFile << '''xtext.languages.xtend.generator.outlet.cleanAutomatically = false'''
-		file('src/main/java/com/example/HelloWorld.xtend').content = '''
-			package com.example
-			class HelloWorld {}
-		'''
-		val staleFile = file('build/xtend/main/com/example/Foo.java')
-		staleFile.content = '''
-			package com.example;
-			public class Foo {}
+	def void languagesPublishedWithTheOldXtendCoordinatesUseTheConfiguredXtextVersion() {
+		buildFile << '''
+			dependencies {
+				xtextLanguages 'org.eclipse.xtend:org.eclipse.xtend.lib:2.35.0'
+			}
+
+			«printFileNamesTask('printXtextClasspath', 'on the Xtext classpath' -> 'generateXtext.xtextClasspath')»
 		'''
 
-		// when
-		build('cleanGenerateXtext')
+		val output = build('printXtextClasspath').output
 
-		// then
-		staleFile.shouldExist
+		assertTrue(output.contains('''on the Xtext classpath: org.eclipse.xtend.lib-«xtextVersion».jar'''))
+		assertFalse(output.contains('org.eclipse.xtend.lib-2.35.0.jar'))
 	}
 
 	/*
@@ -151,8 +236,8 @@ class BuildingAPlainLanguageProject extends AbstractIntegrationTest {
 	 */
 	@Test
 	def void canOverrideFileExtensions() {
-		buildFile << '''xtext.languages.xtend.fileExtensions = []'''
-		file('src/main/java/HelloWorld.xtend').content = '''class HelloWorld {}'''
+		buildFile << '''xtext.languages.dmodel.fileExtensions = []'''
+		file('src/main/models/HelloWorld.dmodel').content = '''entity HelloWorld {}'''
 		build('generateXtext').xtextTask.shouldBe(TaskOutcome.NO_SOURCE)
 	}
 }

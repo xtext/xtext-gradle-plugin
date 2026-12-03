@@ -1,0 +1,31 @@
+/*
+ * A short form of the state machine example of Xtext. A state machine tracks the state of an entity of the
+ * domain model language. It is also a type of that language, so that an entity can have a feature of that type.
+ */
+grammar org.example.statemachine.Statemachine with org.eclipse.xtext.common.Terminals
+
+generate statemachine "http://www.example.org/statemachine/Statemachine"
+
+import "http://www.example.org/domainmodel/Domainmodel" as domainmodel
+
+Statemachine returns domainmodel::Type:
+	{Statemachine}
+	'statemachine' name=QualifiedName 'for' entity=[domainmodel::Entity|QualifiedName]
+	('events'
+		events+=Event+
+	'end')?
+	states+=State+;
+
+QualifiedName:
+	ID ('.' ID)*;
+
+Event:
+	name=ID;
+
+State:
+	'state' name=ID
+		transitions+=Transition*
+	'end';
+
+Transition:
+	event=[Event] '=>' state=[State];

@@ -2,6 +2,8 @@ package org.xtext.gradle.test
 
 import org.junit.Test
 
+import static org.junit.Assert.*
+
 class WhenUsingXtendForTestsOnly extends AbstractXtendIntegrationTest {
 
 	override getImplementationScope() {
@@ -20,9 +22,20 @@ class WhenUsingXtendForTestsOnly extends AbstractXtendIntegrationTest {
 			}
 		'''
 
-		build("build")
+		build("testClasses")
 
 		file('build/xtend/test/HelloWorldTest.java').shouldExist
 		file('build/xtend/test/.HelloWorldTest.java._trace').shouldExist
+	}
+
+	@Test
+	def theBuildFailsWhenASourceSetWithoutXtextLibrariesContainsXtendFiles() {
+		file('src/main/java/HelloWorld.xtend').content = '''
+			class HelloWorld {}
+		'''
+
+		val result = buildAndFail("generateXtext")
+
+		assertTrue(result.output.contains("Couldn't find the mandatory library 'org.eclipse.xtext.xbase.lib'"))
 	}
 }

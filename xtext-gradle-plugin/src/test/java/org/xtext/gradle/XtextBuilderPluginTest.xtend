@@ -3,7 +3,6 @@ package org.xtext.gradle
 import org.gradle.api.plugins.JavaBasePlugin
 import org.gradle.api.plugins.JavaPluginExtension
 import org.junit.Test
-import org.xtext.gradle.tasks.XtextExtension
 import org.xtext.gradle.tasks.XtextGenerate
 
 import static org.junit.Assert.*
@@ -14,27 +13,39 @@ class XtextBuilderPluginTest extends AbstractPluginTest {
 		XtextBuilderPlugin
 	}
 
+	override getPluginId() {
+		'org.xtext.builder'
+	}
+
 	@Test
 	def void xtextExtensionIsAdded() {
-		// when
 		project.apply(pluginClass)
 
-		// then	
 		assertNotNull(project.extensions.getByType(XtextExtension))
 	}
 
 	@Test
-	def void xtextLanguagesConfigurationIsAdded() {
-		// when
+	def void languagesAreDeclaredInAConfigurationThatCannotBeResolvedOrConsumed() {
 		project.apply(pluginClass)
 
-		// then
-		assertNotNull(project.configurations.getByName('xtextLanguages'))
+		val languages = project.configurations.getByName('xtextLanguages')
+		assertFalse(languages.canBeResolved)
+		assertFalse(languages.canBeConsumed)
+	}
+
+	@Test
+	def void theToolingOfASourceSetCanOnlyBeResolved() {
+		project.apply(pluginClass)
+		val sourceSet = project.extensions.getByType(XtextExtension).sourceSets.create('main')
+
+		val tooling = project.configurations.getByName(sourceSet.toolingConfigurationName)
+		assertTrue(tooling.canBeResolved)
+		assertFalse(tooling.canBeConsumed)
+		assertTrue(tooling.extendsFrom.contains(project.configurations.getByName('xtextLanguages')))
 	}
 
 	@Test
 	def void generateXtextTaskIsAddedForEverySourceSet() {
-		// given
 		project.apply(JavaBasePlugin)
 		val java = project.extensions.getByType(JavaPluginExtension)
 		java.sourceSets => [
@@ -43,10 +54,8 @@ class XtextBuilderPluginTest extends AbstractPluginTest {
 			create('test')
 		]
 
-		// when
 		project.apply(pluginClass)
 
-		// then
 		val taskNames = project.tasks.withType(XtextGenerate).names
 		assertTrue(taskNames.contains('generateXtext'))
 		assertTrue(taskNames.contains('generateCustomXtext'))

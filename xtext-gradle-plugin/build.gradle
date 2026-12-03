@@ -1,44 +1,53 @@
-description 'A plugin for invoking Xtext base Code generators'
+plugins {
+	id 'org.xtext.xtend'
+	id 'com.gradle.plugin-publish'
+}
 
-apply plugin: 'nebula.facet'
-apply plugin: 'org.xtext.xtend'
-apply plugin: 'java-gradle-plugin'
-apply plugin: 'com.gradle.plugin-publish'
-apply plugin: 'maven-publish'
-
+description = 'A plugin for invoking Xtext base Code generators'
 group = 'org.xtext'
 version = findProperty('releaseVersion')
 
-facets {
+sourceSets {
 	integTest {
-		parentSourceSet = 'test'
-		testTaskName = 'minimumIntegrationTest'
+		compileClasspath += sourceSets.main.output
+		runtimeClasspath += sourceSets.main.output
 	}
 }
 
 gradlePlugin {
+	website = 'https://www.eclipse.org/Xtext/'
+	vcsUrl = 'https://github.com/xtext/xtext-gradle-plugin'
 	plugins {
 		xtext {
 			id = "org.xtext.builder"
 			displayName = "Xtext Gradle Plugin"
 			description = "A Gradle plugin for generating code with Xtext"
 			implementationClass = "org.xtext.gradle.XtextBuilderPlugin"
+			tags = ['Xtext', 'Xtend', 'DSL']
 		}
 		xtend {
 			id = "org.xtext.xtend"
 			displayName = "Xtend Gradle Plugin"
 			description = "A Gradle plugin for the Xtend language"
 			implementationClass = "org.xtext.gradle.XtendLanguagePlugin"
+			tags = ['Xtext', 'Xtend', 'DSL']
+		}
+		xtendBase {
+			id = "org.xtext.xtend-base"
+			displayName = "Xtend Base Gradle Plugin"
+			description = "A Gradle plugin that adds the Xtend language to the source sets of a project without creating any"
+			implementationClass = "org.xtext.gradle.XtendLanguageBasePlugin"
+			tags = ['Xtext', 'Xtend', 'DSL']
+		}
+		javaLanguage {
+			id = "org.xtext.java"
+			displayName = "Xtext Java Language Gradle Plugin"
+			description = "A Gradle plugin that lets Xtext languages refer to the Java sources of a project"
+			implementationClass = "org.xtext.gradle.XtextJavaLanguagePlugin"
+			tags = ['Xtext', 'Java', 'DSL']
 		}
 	}
 	testSourceSets sourceSets.integTest
-}
-
-pluginBundle {
-	website = 'https://www.eclipse.org/Xtext/'
-	vcsUrl = 'https://github.com/xtext/xtext-gradle-plugin'
-	description = 'Gradle plugins for generating code with Xtext/Xtend'
-	tags = ['Xtext', 'Xtend', 'DSL']
 }
 
 configurations {
@@ -48,61 +57,81 @@ configurations {
 	protocol {
 		transitive = false
 	}
+	testLanguages {
+		transitive = false
+	}
 	compileClasspath {
 		extendsFrom protocol
 	}
 	testImplementation {
 		extendsFrom protocol
 	}
+	integTestImplementation {
+		extendsFrom testImplementation
+	}
+	integTestRuntimeOnly {
+		extendsFrom testRuntimeOnly
+	}
 }
 
 dependencies {
 	builder project(':xtext-gradle-builder')
-	implementation "org.eclipse.xtend:org.eclipse.xtend.lib:$minimumXtextVersion"
-	implementation 'com.google.guava:guava:27.1-jre'
+	implementation "org.eclipse.xtext:org.eclipse.xtend.lib:$minimumXtextVersion"
+	implementation 'com.google.guava:guava:33.5.0-jre'
 	implementation 'org.eclipse.platform:org.eclipse.equinox.preferences:3.6.1'
 	implementation 'org.eclipse.platform:org.eclipse.equinox.common:3.8.0'
 	implementation 'org.osgi:org.osgi.framework:1.8.0'
-	implementation('org.apache.maven:maven-artifact:3.8.2') {
-		transitive = false
-	}
 	protocol project(':xtext-gradle-protocol')
-	testImplementation 'org.ow2.asm:asm:9.4'
+	testLanguages project(':xtext-gradle-test-languages')
+	testImplementation gradleApi()
+	testImplementation 'org.ow2.asm:asm:9.11.1'
 }
 
 javadoc.dependsOn generateXtext
 
+def minimumVersions = tasks.register('minimumVersions', WriteProperties) {
+	destinationFile = layout.buildDirectory.file('minimum-versions.properties')
+	property 'gradle', minimumGradleVersion
+	property 'xtext', minimumXtextVersion
+}
+
 processResources {
 	inputs.files(configurations.protocol)
-	from(configurations.builder) {
-		rename {
-			"xtext-gradle-builder.jar"
-		}
+	inputs.files(configurations.builder)
+	from(minimumVersions) {
+		into 'org/xtext/gradle/internal'
+	}
+	from({zipTree(configurations.builder.singleFile)}) {
+		include '**/*.class'
+		into 'xtext-gradle-builder'
 	}
 	from({zipTree(configurations.protocol.singleFile)})
 }
 
-tasks.withType(Test) {
+tasks.withType(Test).configureEach {
 	def testkitDir = System.getenv("CI") ? gradle.gradleUserHomeDir : "$rootDir/testkit-dir"
+	def testLanguages = configurations.testLanguages
 	systemProperty 'gradle.project.version', version
 	systemProperty 'org.gradle.testkit.dir', testkitDir
+	inputs.files(testLanguages).withPropertyName('testLanguages').withNormalizer(ClasspathNormalizer)
+	jvmArgumentProviders.add({ ["-Dtest.languages=${testLanguages.asPath}".toString()] } as CommandLineArgumentProvider)
 }
 
-minimumIntegrationTest {
-	reports.html.destination = file("$testReportDir/$name")
-	reports.junitXml.destination = file("$testResultsDir/$name")
-	systemProperty 'gradle.version', minimumGradleVersion
-	systemProperty 'xtext.version', minimumXtextVersion
+def integrationTest = { String name, String gradleVersion, String xtextVersion, String javaVersion ->
+	tasks.register(name, Test) {
+		description = "Runs the integration tests against Gradle $gradleVersion and Xtext $xtextVersion on Java $javaVersion, with isolated projects"
+		group = 'verification'
+		testClassesDirs = sourceSets.integTest.output.classesDirs
+		classpath = sourceSets.integTest.runtimeClasspath
+		javaLauncher = javaToolchains.launcherFor {
+			languageVersion = JavaLanguageVersion.of(javaVersion as int)
+		}
+		systemProperty 'gradle.version', gradleVersion
+		systemProperty 'xtext.version', xtextVersion
+	}
 }
 
-task latestIntegrationTest(type: Test) {
-	classpath = minimumIntegrationTest.classpath
-	testClassesDirs = minimumIntegrationTest.testClassesDirs
-	systemProperty 'gradle.version', latestGradleVersion
-	systemProperty 'xtext.version', latestXtextVersion
-	javaLauncher.set(javaToolchains.launcherFor {
-        languageVersion.set(JavaLanguageVersion.of(17))
-    })
-}
-
-check.dependsOn(latestIntegrationTest)
+check.dependsOn(
+	integrationTest('minimumIntegrationTest', minimumGradleVersion, minimumXtextVersion, minimumJavaVersion),
+	integrationTest('latestIntegrationTest', latestGradleVersion, latestXtextVersion, latestJavaVersion)
+)

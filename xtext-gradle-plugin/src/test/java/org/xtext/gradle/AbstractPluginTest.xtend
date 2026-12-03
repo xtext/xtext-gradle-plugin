@@ -9,6 +9,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
+import static org.junit.Assert.*
+
 /**
  * Abstract base class for all plugin unit tests.
  * Contains some basic tests that every plugin should suffice.
@@ -21,6 +23,8 @@ abstract class AbstractPluginTest {
 	protected File projectDir
 
 	abstract def Class<? extends Plugin<?>> getPluginClass()
+
+	abstract def String getPluginId()
 
 	/** 
 	 * Setup the root project.
@@ -44,33 +48,22 @@ abstract class AbstractPluginTest {
 	}
 
 	@Test
-	def void shouldNotThrowExceptionIfApplied() {
-		// when
-		project.apply(pluginClass)
+	def void canBeAppliedById() {
+		project.pluginManager.apply(pluginId)
+
+		assertTrue(project.plugins.hasPlugin(pluginClass))
 	}
 
 	@Test
 	def void shouldNotThrowExceptionIfAppliedTwice() {
-		// when
 		project.apply(pluginClass)
 		project.apply(pluginClass)
-	}
-
-	@Test
-	def void canBeAppliedOnSubproject() {
-		// given
-		val subproject = project.createSubproject('subproject')
-
-		// when
-		subproject.apply(pluginClass)
 	}
 
 	@Test
 	def void canBeAppliedOnRootAndMultipleSubprojects() {
-		// given
 		val subprojects = #['a', 'b', 'c'].map[project.createSubproject(it)]
 
-		// when
 		project.apply(pluginClass)
 		subprojects.forEach[apply(pluginClass)]
 	}

@@ -12,22 +12,30 @@ class XtendLanguagePluginTest extends AbstractPluginTest {
 		XtendLanguagePlugin
 	}
 
+	override getPluginId() {
+		'org.xtext.xtend'
+	}
+
 	@Test
 	def void expectedPluginsAreAdded() {
-		// when
 		project.apply(pluginClass)
 
-		// then
 		assertTrue(project.plugins.hasPlugin(JavaPlugin))
 		assertTrue(project.plugins.hasPlugin(XtendLanguageBasePlugin))
 	}
 	
 	@Test
+	def void toolingConfigurationsAreNamedLikeTheConfigurationsOfTheJavaPlugin() {
+		project.apply(pluginClass)
+
+		assertNotNull(project.configurations.findByName('xtextTooling'))
+		assertNotNull(project.configurations.findByName('testXtextTooling'))
+	}
+
+	@Test
 	def void generateXtextTasksAreAvailable() {
-		// when
 		project.apply(pluginClass)
 		
-		// then
 		val taskNames = project.tasks.withType(XtextGenerate).names
 		assertTrue(taskNames.contains('generateXtext'))
 		assertTrue(taskNames.contains('generateTestXtext'))

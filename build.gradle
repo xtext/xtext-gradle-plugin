@@ -1,24 +1,22 @@
-buildscript {
-	repositories {
-		gradlePluginPortal()
-	}
-	dependencies {
-		classpath 'org.xtext:xtext-gradle-plugin:2.0.9'
-		classpath 'com.netflix.nebula:nebula-project-plugin:8.2.0'
-		classpath "com.gradle.publish:plugin-publish-plugin:0.15.0"
-	}
+plugins {
+	id 'org.xtext.xtend' version '4.0.0' apply false
+	id 'com.gradle.plugin-publish' version '2.2.1' apply false
 }
 
 subprojects {
 	apply plugin: 'java'
+
 	java {
-	    toolchain {
-	        languageVersion.set(JavaLanguageVersion.of(11))
-	    }
+		toolchain {
+			languageVersion = JavaLanguageVersion.of(latestJavaVersion as int)
+		}
+		sourceCompatibility = minimumJavaVersion
+		targetCompatibility = minimumJavaVersion
 	}
 
-	tasks.withType(JavaCompile) {
+	tasks.withType(JavaCompile).configureEach {
 		options.encoding = 'UTF-8'
+		options.release = minimumJavaVersion as int
 	}
 
 	repositories {
@@ -27,6 +25,5 @@ subprojects {
 
 	dependencies {
 		testImplementation 'junit:junit:4.12'
-		testImplementation 'org.ow2.asm:asm:6.1.1'
 	}
 }

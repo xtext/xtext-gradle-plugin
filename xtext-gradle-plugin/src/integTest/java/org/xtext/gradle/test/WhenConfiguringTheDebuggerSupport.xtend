@@ -1,11 +1,8 @@
 package org.xtext.gradle.test
 
-import org.junit.Assume
+import java.io.File
 import org.junit.Test
-import org.objectweb.asm.ClassReader
-import org.objectweb.asm.ClassVisitor
-import org.objectweb.asm.Opcodes
-import org.xtext.gradle.protocol.GradleInstallDebugInfoRequest.SourceInstaller
+import org.xtext.gradle.SourceInstaller
 
 import static org.junit.Assert.*
 
@@ -13,36 +10,201 @@ class WhenConfiguringTheDebuggerSupport extends AbstractIntegrationTest {
 
 	@Test
 	def void sourcesCanBeInstalledAsSmap() {
-		Assume.assumeFalse(xtextVersion == '2.11.0.beta2') //beta 2 deactivates the smap installer
-		testSourceInstallation(SourceInstaller.SMAP)[name, info|
-			assertEquals("HelloWorld.java", name)
-			assertTrue(info, info !== null && info.contains("SMAP"))
-			assertTrue(info, info !== null && info.contains("HelloWorld.xtend"))
-		]
+		use(SourceInstaller.SMAP)
+
+		build("build")
+
+		assertEquals("HelloWorld.java", debugInfo.sourceFile)
+		assertTrue(debugInfo.sourceMap.contains("SMAP"))
+		assertTrue(debugInfo.sourceMap.contains("HelloWorld.xtend"))
 	}
 
 	@Test
-	def void sourcesCanBeInstalledAsPrimary() {
-		testSourceInstallation(SourceInstaller.PRIMARY)[name, info|
-			assertEquals("HelloWorld.xtend", name)
-		]
-	}
-	@Test
-	def void sourcesInstallationCanBeSkipped() {
-		testSourceInstallation(SourceInstaller.NONE)[name, info|
-			assertEquals("HelloWorld.java", name)
-			assertNull(info)
-		]
+	def void sourcesAreInstalledAsSmapByDefault() {
+		use(null)
+
+		build("build")
+
+		assertEquals("HelloWorld.java", debugInfo.sourceFile)
+		assertTrue(debugInfo.sourceMap.contains("SMAP"))
 	}
 
-	private def testSourceInstallation(SourceInstaller sourceInstaller, (String, String) => void sourceVisitor) {
+	@Test
+	def void theSourceInstallerCanBeChanged() {
+		use(SourceInstaller.SMAP)
+		build("build")
+
+		buildFile.content = buildFile.contentAsString.replace("SourceInstaller.SMAP", "SourceInstaller.PRIMARY")
+		build("build")
+		assertEquals("HelloWorld.xtend", debugInfo.sourceFile)
+
+		buildFile.content = buildFile.contentAsString.replace("SourceInstaller.PRIMARY", "SourceInstaller.SMAP")
+		build("build")
+		assertEquals("HelloWorld.java", debugInfo.sourceFile)
+		assertTrue(debugInfo.sourceMap.contains("SMAP"))
+	}
+
+	@Test
+	def void aSourceMapFollowsLinesThatMovedWhenTheCompilerRunsAgain() {
+		use(SourceInstaller.SMAP)
+		build("build")
+		val sourceMap = debugInfo.sourceMap
+
+		moveAllLinesDown
+		createFile("src/main/java/Other.java", "public class Other {}")
+		build("build")
+
+		assertNotEquals(sourceMap, debugInfo.sourceMap)
+		assertTrue(debugInfo.sourceMap.contains("HelloWorld.xtend"))
+	}
+
+	@Test
+	def void theCompilerDoesNotRunWhenOnlyLinesMove() {
+		use(SourceInstaller.SMAP)
+		build("build")
+
+		moveAllLinesDown
+		val result = build("build")
+
+		result.xtextTask.shouldNotBeUpToDate
+		result.task(":compileJava").shouldBeUpToDate
+	}
+
+	@Test
+	def void aSourceMapIsKeptWhenOtherClassesAreCompiled() {
+		use(SourceInstaller.SMAP)
+		build("build")
+		val sourceMap = debugInfo.sourceMap
+
+		createFile("src/main/java/Other.java", "public class Other {}")
+		build("build")
+
+		assertEquals(sourceMap, debugInfo.sourceMap)
+	}
+
+	@Test
+	def void aPrimarySourceIsKeptWhenOtherClassesAreCompiled() {
+		use(SourceInstaller.PRIMARY)
+		build("build")
+		val lineNumbers = debugInfo.lineNumbers
+
+		createFile("src/main/java/Other.java", "public class Other {}")
+		build("build")
+
+		assertEquals("HelloWorld.xtend", debugInfo.sourceFile)
+		assertFalse(lineNumbers.empty)
+		assertEquals(lineNumbers, debugInfo.lineNumbers)
+	}
+
+	@Test
+	def void onlyChangedClassesAreCompiledAgainWhenASourceMapIsUsed() {
+		use(SourceInstaller.SMAP)
+
+		assertOnlyChangedClassesAreCompiledAgain
+
+		assertTrue(debugInfo.sourceMap.contains("HelloWorld.xtend"))
+	}
+
+	@Test
+	def void onlyChangedClassesAreCompiledAgainWhenAPrimarySourceIsUsed() {
+		use(SourceInstaller.PRIMARY)
+
+		assertOnlyChangedClassesAreCompiledAgain
+
+		assertEquals("HelloWorld.xtend", debugInfo.sourceFile)
+	}
+
+	private def void assertOnlyChangedClassesAreCompiledAgain() {
+		createFile("src/main/java/Unchanged.xtend", "class Unchanged {}")
+		build("build")
+
+		helloWorld.content = helloWorld.contentAsString.replace('"Hello"', '"Hello again"')
+		val result = build("build", "--info")
+
+		assertFalse(result.output.contains("Full recompilation is required"))
+		assertTrue(result.output.contains("Incremental compilation of"))
+	}
+
+	@Test
+	def void debugInformationIsInstalledAgainWhenAllClassesAreCompiledAgain() {
+		use(SourceInstaller.SMAP)
+		build("build")
+
+		buildFile << '''
+			compileJava.options.compilerArgs << '-parameters'
+		'''
+		val result = build("build")
+
+		result.xtextTask.shouldBeUpToDate
+		assertTrue(debugInfo.sourceMap.contains("HelloWorld.xtend"))
+	}
+
+	@Test
+	def void sourceMapsAreInstalledIntoClassesInPackagesAndIntoNestedClasses() {
+		use(SourceInstaller.SMAP)
+		createClassesInAPackage
+
+		build("testClasses")
+
+		assertTrue(debugInfo("main/org/example/Outer.class").sourceMap.contains("Outer.xtend"))
+		assertTrue(debugInfo("main/org/example/Outer$Inner.class").sourceMap.contains("Outer.xtend"))
+		assertTrue(debugInfo("test/org/example/OuterTest.class").sourceMap.contains("OuterTest.xtend"))
+	}
+
+	@Test
+	def void primarySourcesAreInstalledIntoClassesInPackagesAndIntoNestedClasses() {
+		use(SourceInstaller.PRIMARY)
+		createClassesInAPackage
+
+		build("testClasses")
+
+		assertEquals("Outer.xtend", debugInfo("main/org/example/Outer.class").sourceFile)
+		assertEquals("Outer.xtend", debugInfo("main/org/example/Outer$Inner.class").sourceFile)
+		assertEquals("OuterTest.xtend", debugInfo("test/org/example/OuterTest.class").sourceFile)
+	}
+
+	@Test
+	def void debugInformationIsInstalledWhenTheCompilerRunsInAnotherGradleInvocation() {
+		use(SourceInstaller.SMAP)
+		createClassesInAPackage
+
+		build("generateXtext")
+		build("compileJava")
+
+		assertTrue(debugInfo("main/org/example/Outer.class").sourceMap.contains("Outer.xtend"))
+	}
+
+	private def void createClassesInAPackage() {
+		createFile("src/main/java/org/example/Outer.xtend", '''
+			package org.example
+
+			class Outer {
+				static class Inner {
+					def String greet() {
+						"Hello"
+					}
+				}
+			}
+		''')
+		createFile("src/test/java/org/example/OuterTest.xtend", '''
+			package org.example
+
+			class OuterTest {
+				def String greet() {
+					new Outer.Inner().greet
+				}
+			}
+		''')
+	}
+
+	private def void use(SourceInstaller sourceInstaller) {
 		buildFile << '''
 			apply plugin: 'java'
 			apply plugin: 'org.xtext.builder'
 
 			dependencies {
-				«implementationScope» 'org.eclipse.xtend:org.eclipse.xtend.lib:«xtextVersion»'
-				xtextLanguages 'org.eclipse.xtend:org.eclipse.xtend.core:«xtextVersion»'
+				«implementationScope» 'org.eclipse.xtext:org.eclipse.xtend.lib:«xtextVersion»'
+				xtextLanguages 'org.eclipse.xtext:org.eclipse.xtend.core:«xtextVersion»'
 			}
 
 			xtext {
@@ -55,29 +217,37 @@ class WhenConfiguringTheDebuggerSupport extends AbstractIntegrationTest {
 								producesJava = true
 							}
 						}
+						«IF sourceInstaller !== null»
 						debugger {
-							sourceInstaller = '«sourceInstaller.name»'
+							sourceInstaller = org.xtext.gradle.SourceInstaller.«sourceInstaller.name»
 						}
+						«ENDIF»
 					}
 				}
 			}
 		'''
-		createFile("src/main/java/HelloWorld.xtend", '''
+		helloWorld.content = '''
 			class HelloWorld {
 				static def void main(String... args) {
 					println("Hello")
 				}
 			}
-		''')
+		'''
+	}
 
-		build("build")
-		val classFile = file("build/classes/java/main/HelloWorld.class")
+	private def void moveAllLinesDown() {
+		helloWorld.content = "\n\n" + helloWorld.contentAsString
+	}
 
-		classFile.shouldExist
-		new ClassReader(classFile.content).accept(new ClassVisitor(Opcodes.ASM9) {
-			override visitSource(String name, String info) {
-				sourceVisitor.apply(name, info)
-			}
-		},0)
+	private def File getHelloWorld() {
+		file("src/main/java/HelloWorld.xtend")
+	}
+
+	private def getDebugInfo() {
+		debugInfo("main/HelloWorld.class")
+	}
+
+	private def debugInfo(String path) {
+		debugInfo(file("build/classes/java/" + path))
 	}
 }

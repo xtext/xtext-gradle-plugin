@@ -7,8 +7,8 @@ import org.gradle.api.plugins.JavaPlugin
 class XtendLanguagePlugin implements Plugin<Project> {
 
 	override apply(Project project) {
-		project.apply[plugin(JavaPlugin)]
-		project.apply[plugin(XtendLanguageBasePlugin)]
+		project.pluginManager.apply(JavaPlugin)
+		project.pluginManager.apply(XtendLanguageBasePlugin)
 	}
 
 }
