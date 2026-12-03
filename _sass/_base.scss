@@ -151,6 +151,29 @@ pre {
 
 
 /**
+ * Tables
+ */
+table {
+    margin-bottom: $spacing-unit / 2;
+    border-collapse: collapse;
+    font-size: $small-font-size;
+}
+
+th,
+td {
+    padding: 6px 10px;
+    border: 1px solid $grey-color-light;
+    text-align: left;
+    vertical-align: top;
+}
+
+th {
+    background-color: #f6f8fa;
+}
+
+
+
+/**
  * Wrapper
  */
 .wrapper {
