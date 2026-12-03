@@ -17,6 +17,7 @@ Features
 - Allows multiple languages to cross-reference each other
 - Lets DSL files refer to the DSL files of other source sets and projects
 - Enhances Java classes with debug information when using Xbase languages
+- Formats DSL files and organizes their imports
 - Sets up your languages in Eclipse when you import your projects with Buildship
 - Works with the build cache, the configuration cache and isolated projects
 - Supports Gradle 8.5 and above (tested up to 9.9.3)
@@ -221,10 +222,61 @@ Eclipse Integration
 
 The plugin integrates with Buildship, so Eclipse uses the same Xtext settings as your build.
 
+Formatting
+----------
+
+The `xtextFormat` task formats the DSL files with the formatter of their language. It also organizes the imports of languages that use Xbase, like Xtend. The `xtextFormatCheck` task fails if a file needs formatting, for example in a CI build or a pre-commit hook. Files with syntax errors stay as they are.
+
+The formatter reads its settings from the preferences of the language:
+
+<div class="dsl-tabs" markdown="1">
+
+```kotlin
+xtext {
+  languages {
+    named("herolang") {
+      preferences(mapOf("indentation" to "  ", "line.width.max" to 100))
+    }
+  }
+}
+```
+
+```groovy
+xtext {
+  languages {
+    herolang {
+      preferences indentation: '  ', 'line.width.max': 100
+    }
+  }
+}
+```
+
+</div>
+
+To check the formatting in every build, make the `check` task depend on it:
+
+<div class="dsl-tabs" markdown="1">
+
+```kotlin
+tasks.check {
+  dependsOn("xtextFormatCheck")
+}
+```
+
+```groovy
+tasks.named('check') {
+  dependsOn 'xtextFormatCheck'
+}
+```
+
+</div>
+
 Tasks and Configurations
 ------------------------
 
 - `generateXtext`, `generate<SourceSet>Xtext`: generate the code of a source set
+- `xtextFormat`: formats the DSL files of all source sets
+- `xtextFormatCheck`: fails if a DSL file needs formatting
 - `xtextEclipseSettings`: writes the Eclipse settings of the languages for Buildship
 - `xtextLanguages`: the languages that the project uses
 - `xtextTooling`, `<sourceSet>XtextTooling`: Xtext and the languages, for a source set

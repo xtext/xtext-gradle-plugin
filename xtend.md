@@ -51,6 +51,7 @@ Features
 
 - Incrementally compiles Xtend sources to Java
 - Enhances Java classes with Xtend debug information
+- Formats Xtend files and organizes their imports
 - Integrates seamlessly with the [Xtext Builder](xtext-builder.html) plugin and other Xtext languages
 - Sets up the Xtend compiler in Eclipse when you import your project with Buildship
 - Works with the build cache, the configuration cache and isolated projects
@@ -129,6 +130,29 @@ dependencies {
 </div>
 
 Xtend's own active annotations, like `@Accessors` and `@Data`, come with the Xtend compiler. They need nothing on the annotation processor path.
+
+Formatting
+----------
+
+The `xtextFormat` task formats your Xtend files and organizes their imports. The `xtextFormatCheck` task fails if a file needs formatting. The formatter reads its settings from the Xtend preferences:
+
+<div class="dsl-tabs" markdown="1">
+
+```kotlin
+xtend {
+  preferences(mapOf("indentation" to "  ", "line.width.max" to 100))
+}
+```
+
+```groovy
+xtend {
+  preferences indentation: '  ', 'line.width.max': 100
+}
+```
+
+</div>
+
+See the [Xtext Builder](xtext-builder.html#formatting) for more.
 
 Options
 --------
