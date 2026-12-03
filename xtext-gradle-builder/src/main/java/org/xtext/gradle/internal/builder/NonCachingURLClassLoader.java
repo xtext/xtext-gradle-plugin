@@ -1,16 +1,15 @@
 package org.xtext.gradle.internal.builder;
 
 import java.io.IOException;
-import java.io.InputStream;
+import java.net.MalformedURLException;
+import java.net.URISyntaxException;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.net.URLConnection;
+import java.net.URLStreamHandler;
 
 /**
- * Opens each resource on its own, not through the jar files that the JVM shares between class loaders. Closing a class
- * loader closes the shared files it read from, for all other class loaders too. That breaks a build that still reads
- * from them. This class loader closes the file of a resource when its stream is closed. So closing this class loader
- * affects no other class loader.
+ * Disables the caching of jar URLs, so that builds don't read stale jar files.
  */
 class NonCachingURLClassLoader extends URLClassLoader {
 
@@ -19,17 +18,30 @@ class NonCachingURLClassLoader extends URLClassLoader {
 	}
 
 	@Override
-	public InputStream getResourceAsStream(String name) {
-		URL url = getResource(name);
-		if (url == null) {
-			return null;
+	public URL findResource(String name) {
+		URL resource = super.findResource(name);
+		if (resource == null || !"jar".equals(resource.getProtocol())) {
+			return resource;
 		}
 		try {
-			URLConnection connection = url.openConnection();
+			return URL.of(resource.toURI(), new NonCachingHandler(resource));
+		} catch (URISyntaxException | MalformedURLException e) {
+			throw new IllegalStateException("Cannot read " + resource, e);
+		}
+	}
+
+	private static class NonCachingHandler extends URLStreamHandler {
+		private final URL resource;
+
+		NonCachingHandler(URL resource) {
+			this.resource = resource;
+		}
+
+		@Override
+		protected URLConnection openConnection(URL url) throws IOException {
+			URLConnection connection = resource.openConnection();
 			connection.setUseCaches(false);
-			return connection.getInputStream();
-		} catch (IOException e) {
-			return null;
+			return connection;
 		}
 	}
 }

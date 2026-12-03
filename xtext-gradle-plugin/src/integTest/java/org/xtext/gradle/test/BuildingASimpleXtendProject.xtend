@@ -264,6 +264,49 @@ class BuildingASimpleXtendProject extends AbstractXtendIntegrationTest {
 	}
 
 	@Test
+	def void aJarThatTheBuildWritesAgainIsReadAgain() {
+		buildFile << '''
+			sourceSets {
+				library
+			}
+
+			def libraryJar = tasks.register('libraryJar', Jar) {
+				from sourceSets.library.output
+				archiveClassifier = 'library'
+			}
+
+			dependencies {
+				implementation files(libraryJar)
+			}
+		'''
+		val library = createFile('src/library/java/Library.java', '''
+			public class Library {
+			}
+		''')
+		createFile('src/main/java/UsesLibrary.java', '''
+			public class UsesLibrary extends Library {
+			}
+		''')
+		createFile('src/main/java/Main.xtend', '''
+			class Main {
+				def use() {
+					new UsesLibrary
+				}
+			}
+		''')
+		build('build')
+
+		library.content = '''
+			public class Library {
+				public String name() {
+					return "";
+				}
+			}
+		'''
+		build('build')
+	}
+
+	@Test
 	def void theIndexerCanHandleNonExistentClasspathEntries() {
 		file('src/test/java/com/example/HelloWorld.xtend').content = '''
 			package com.example
